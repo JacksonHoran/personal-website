@@ -80,6 +80,21 @@ export class Stage {
     }
   }
 
+  /** Shows a few things at a time, so the first drawing of everything is spread over many short steps. */
+  *partByPart(draw: () => void) {
+    const show = (chunks: Chunk[], visible: boolean) =>
+      chunks.forEach((c) => c.objects.forEach((o) => (o.visible = visible)));
+    show(this.chunks, false);
+    for (let i = 0; i < this.chunks.length; i += 4) {
+      const part = this.chunks.slice(i, i + 4);
+      show(part, true);
+      draw();
+      show(part, false);
+      yield;
+    }
+    show(this.chunks, true);
+  }
+
   /** The place at one stretch of the road. Landmarks are positioned relative to its center. */
   spot(stretch: number) {
     return new Spot(this, stretch);

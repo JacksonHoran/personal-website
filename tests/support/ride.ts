@@ -7,6 +7,7 @@ interface RideHook {
   release(): void;
   step(dt: number, t: number): void;
   toggleAuto(): void;
+  dispose(): void;
   info: { along: number; velocity: number; facing: string; riding: boolean };
 }
 declare global {

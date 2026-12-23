@@ -83,6 +83,23 @@ test('scenery stops show no banner and no card', async ({ page }) => {
   }
 });
 
+test('on a phone held sideways the card covers neither the banner nor the timeline', async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await startRide(page);
+  await standAt(page, 2);
+  await atStop(page, 'medway');
+  await page.waitForTimeout(900);
+  const card = (await page.locator('.card').boundingBox())!;
+  const bar = (await page.locator('.bar').boundingBox())!;
+  const wordsEnd = await page.locator('.banner').evaluate((banner) => {
+    const words = document.createRange();
+    words.selectNodeContents(banner);
+    return words.getBoundingClientRect().right;
+  });
+  expect(wordsEnd).toBeLessThan(card.x);
+  expect(card.y + card.height).toBeLessThanOrEqual(bar.y);
+});
+
 test('the sky is always daylight, all the way round', async ({ page }) => {
   await startRide(page);
   const darkest = await page.evaluate(() => {
@@ -118,6 +135,40 @@ test('clicking a landmark from space rides there and clears the opening text', a
   }
   await expect(page.locator('.intro')).toBeHidden();
   await expect(page.locator('.bar')).toBeVisible();
+});
+
+test('rests while the tab is hidden, and gives the graphics memory back when it closes', async ({ page }) => {
+  await startRide(page);
+  const frames = () =>
+    page.evaluate(async () => {
+      const ride = window.__ride!;
+      const step = ride.step.bind(ride);
+      let count = 0;
+      ride.step = (dt, t) => {
+        count++;
+        step(dt, t);
+      };
+      await new Promise((resolve) => setTimeout(resolve, 600));
+      ride.step = step;
+      return count;
+    });
+  const hide = (hidden: boolean) =>
+    page.evaluate((value) => {
+      Object.defineProperty(document, 'hidden', { value, configurable: true });
+      document.dispatchEvent(new Event('visibilitychange'));
+    }, hidden);
+  expect(await frames()).toBeGreaterThan(5);
+  await hide(true);
+  expect(await frames()).toBe(0);
+  await hide(false);
+  expect(await frames()).toBeGreaterThan(5);
+  const freed = await page.evaluate(async () => {
+    const context = document.querySelector('canvas')!.getContext('webgl2')!;
+    window.__ride!.dispose();
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    return context.isContextLost();
+  });
+  expect(freed).toBe(true);
 });
 
 test('the résumé panel opens, closes and gives the keyboard back', async ({ page }) => {

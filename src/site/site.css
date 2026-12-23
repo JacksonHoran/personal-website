@@ -315,10 +315,10 @@
 .track button::before {
   content: '';
   position: absolute;
-  top: 6px;
-  left: 15px;
-  width: 14px;
-  height: 14px;
+  top: 4px;
+  left: 13px;
+  width: 10px;
+  height: 10px;
   border: 4px solid #aab4ca;
   border-radius: 50%;
   background: #fff;
@@ -494,7 +494,7 @@
     margin: 0 -13px;
   }
   .track button::before {
-    left: 6px;
+    left: 4px;
   }
   .track [aria-current] span {
     transform: translateX(var(--nudge, 0));
@@ -524,5 +524,27 @@
   }
   .card .body {
     line-height: 1.35;
+  }
+}
+/* A phone on its side. The card takes the right half, so the ride moves to the left half (see aimCamera). */
+@media (max-height: 500px) and (min-aspect-ratio: 5/4) {
+  .banner {
+    top: 60px;
+    right: 50%;
+    font-size: min(9vw, calc(80vw / var(--letters)), 23.5vh);
+  }
+  .card {
+    width: 46vw;
+    padding: 11px 16px 12px;
+    font-size: 14px;
+  }
+  .card h2 {
+    font-size: 21px;
+  }
+  .card dt {
+    font-size: 24px;
+  }
+  .card dd {
+    font-size: 13px;
   }
 }

@@ -5,7 +5,7 @@ import { R, place } from '../planet';
 import type { Spot } from '../stage';
 
 /** The Chicago skyline, the elevated train and the pier. */
-export function buildChicago(spot: Spot) {
+export function* buildChicago(spot: Spot) {
   const { stage } = spot;
   spot.keep(-5.2, 5.4, -9, -1);
   spot.keep(-5, 5, 1, 9);
@@ -30,6 +30,7 @@ export function buildChicago(spot: Spot) {
           0,
         ]);
     });
+    yield;
     add(3.7, -5.2, (k) => {
       const g = new THREE.CylinderGeometry(0.58, 0.98, 5.4, 4, 1);
       g.rotateY(Math.PI / 4);
@@ -52,10 +53,12 @@ export function buildChicago(spot: Spot) {
       for (const x of [-0.2, 0.2])
         k.rod([x, 5.4, 0], [x, 6.7, 0], 0.03, WHITE).add(sph(0.045), '#ff5a4a', [x, 6.72, 0]);
     });
+    yield;
     for (const [du, v, h] of [
       [1.35, -3.5, 2.7],
       [2.2, -4, 2.95],
-    ])
+    ]) {
+      yield;
       add(du, v, (k) => {
         k.add(cyl(0.3, 0.3, h + 0.1, 24), '#d9cdb8', [0, h / 2, 0]);
         for (let j = 0; j < 13; j++)
@@ -73,21 +76,29 @@ export function buildChicago(spot: Spot) {
               k.add(sph(0.05, 6, 5), '#ffe7a8', [Math.cos(a) * 0.44, y + 0.07, Math.sin(a) * 0.44]);
           }
       });
+    }
     add(-2.7, -4, (k) => {
       tower(k, 0, 0, 1.1, 1, 3.5, '#e9e2f2', '#86a5d9', 4, 13);
       k.add(cone(0.62, 0.9, 4), '#5fb0a5', [0, 3.95, 0], [0, Math.PI / 4, 0], [1, 1, 0.9]);
     });
+    yield;
     add(-4.1, -4.4, (k) => {
       tower(k, 0, 0, 1.15, 1.1, 2.6, '#c98a6a', '#ffe0b0', 4, 9);
       k.add(rb(0.8, 0.4, 0.8, 0.04), '#c98a6a', [0, 2.8, 0])
         .add(cyl(0.2, 0.2, 0.3, 14), '#8a5636', [0.2, 3.1, 0])
         .add(cone(0.23, 0.2), '#5a5f7d', [0.2, 3.33, 0]);
     });
+    yield;
     add(5, -3.9, (k) => tower(k, 0, 0, 1, 0.9, 3.1, '#8fb0d9', '#dff2ff', 4, 11));
+    yield;
     add(-1.75, -6.6, (k) => tower(k, 0, 0, 1, 0.9, 4.7, '#c7d3ea', '#7f9fd6', 4, 17));
+    yield;
     add(2.4, -6.8, (k) => tower(k, 0, 0, 1.1, 0.9, 4.9, '#e3d3d9', '#9c88b8', 4, 17));
+    yield;
     add(5.6, -6.3, (k) => tower(k, 0, 0, 0.9, 0.9, 3.9, '#6d6596', '#c7b8ff', 3, 14));
+    yield;
     add(-5.2, -6.2, (k) => tower(k, 0, 0, 1, 0.9, 3.6, '#6c82b8', '#cfe0ff', 4, 13));
+    yield;
     // the L
     const k = new Kit(),
       A = (i: number) => (i * 0.88) / R,
@@ -106,6 +117,7 @@ export function buildChicago(spot: Spot) {
         }
     }
     spot.put(k.mesh(), 0.2, -1.95);
+    yield;
     const cars = [0, 1, 2].map(() => {
       const c = new Kit()
         .add(rb(1, 0.5, 0.52, 0.1), '#e9eef6', [0, 0.3, 0])

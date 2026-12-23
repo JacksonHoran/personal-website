@@ -4,7 +4,7 @@ import { TAU, clamp, lerp, smooth, vec } from '../math';
 import type { Spot } from '../stage';
 
 /** Mount Washington, with the cog railway and a campsite. */
-export function buildWashington(spot: Spot) {
+export function* buildWashington(spot: Spot) {
   const { stage } = spot;
   spot.keep(-4.6, 4.6, -11.5, -4.4);
   spot.keep(-3.6, -1, -3.8, -1);
@@ -52,15 +52,15 @@ export function buildWashington(spot: Spot) {
     const k = new Kit(),
       add = (H: number, r: number, s: number, sn: number, x: number, z: number) => {
         const [g, c] = peak(H, r, s, sn);
+        const first = k.position.length;
         k.raw(g, c);
-        const n = k.position.length,
-          m = g.index!.count * 3;
-        for (let i = n - m; i < n; i += 3) {
+        for (let i = first; i < k.position.length; i += 3) {
           k.position[i]! += x;
           k.position[i + 2]! += z;
         }
       };
     add(6.3, 4.6, 1.4, 0.66, 0, 0);
+    yield;
     add(3.7, 3, 4.2, 0.8, -3.5, -0.8);
     add(4.1, 3.1, 2.3, 0.78, 3.6, -1);
     k.add(rb(0.75, 0.26, 0.42, 0.06), '#e8e0d2', [0.1, 6.05, 0.05])
@@ -69,6 +69,7 @@ export function buildWashington(spot: Spot) {
       .rod([-0.3, 6.1, 0], [-0.3, 7.05, 0], 0.025, '#5a5f7d')
       .add(sph(0.05, 8, 6), '#e8372c', [-0.3, 7.06, 0]);
     const g = spot.put(k.mesh(), 0.3, -7.6, 0.1);
+    yield;
     // the cog railway climbs the front
     const slope = new THREE.Mesh(peak(6.3, 4.6, 1.4, 0.66)[0]),
       dn = new THREE.Raycaster(),
@@ -82,6 +83,7 @@ export function buildWashington(spot: Spot) {
       const x = lerp(-2.7, -0.62, i / 40),
         z = lerp(3, 0.62, i / 40);
       line.push(vec(x, hAt(x, z), z));
+      yield;
     }
     for (let n = 0; n < 6; n++)
       for (let i = 1; i < 40; i++) line[i]!.y = Math.max(line[i]!.y, (line[i - 1]!.y + line[i + 1]!.y) / 2);
@@ -100,6 +102,7 @@ export function buildWashington(spot: Spot) {
       if (i % 2) tr.add(rb(0.4, 0.04, 0.07, 0.01), '#a86c40', [a.x, a.y - 0.03, a.z], [0, -0.7, 0]);
     }
     g.add(tr.mesh());
+    yield;
     const t = new Kit()
       .add(rb(0.42, 0.4, 0.74, 0.07), '#e8372c', [0, 0.26, -0.06])
       .add(rb(0.47, 0.08, 0.8, 0.03), WHITE, [0, 0.49, -0.06])

@@ -28,6 +28,18 @@ async function loadFonts() {
   return fonts;
 }
 
+/** The scene is large. Waiting until the page is drawn and idle keeps it from slowing the first view down. */
+async function afterFirstView() {
+  if (document.readyState !== 'complete')
+    await new Promise((resolve) => window.addEventListener('load', resolve, { once: true }));
+  await new Promise<unknown>((resolve) =>
+    // Safari has no idle callback.
+    'requestIdleCallback' in window
+      ? requestIdleCallback(resolve, { timeout: 1500 })
+      : setTimeout(resolve, 200),
+  );
+}
+
 /** Loads the 3D ride after the page is on screen, keeps its content current and cleans up after it. */
 export function useRide({ canvas, content, onPaint, onSign }: Options) {
   const ride = useRef<Ride | null>(null);
@@ -44,6 +56,8 @@ export function useRide({ canvas, content, onPaint, onSign }: Options) {
     if (!target) return;
     const leaving = new AbortController();
     const load = async () => {
+      await afterFirstView();
+      leaving.signal.throwIfAborted();
       const [{ Ride }, fonts] = await Promise.all([import('@/scene/ride'), loadFonts()]);
       leaving.signal.throwIfAborted();
       const created = await Ride.create({

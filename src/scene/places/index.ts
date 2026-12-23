@@ -37,7 +37,8 @@ export const BUILDERS = [
 
 export function* buildPlaces(stage: Stage) {
   for (const [stretch, build] of BUILDERS.entries()) {
-    build(stage.spot(stretch));
+    // The heaviest places take breaks of their own.
+    yield* build(stage.spot(stretch)) ?? [];
     yield;
   }
   yield* buildDrifters(stage);

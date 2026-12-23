@@ -48,7 +48,24 @@ const HALF_VIEW = Math.tan((FIELD_OF_VIEW * Math.PI) / 360);
 /** Three.js divides light by pi. The scene was lit before it did. */
 const LIGHT = Math.PI;
 
-const nextTask = () => new Promise<void>((resolve) => setTimeout(resolve));
+const SLICE_MS = 5;
+
+/** Lets the browser handle clicks and draw before the next bit of work. */
+const breathe = () =>
+  'scheduler' in window && 'yield' in window.scheduler
+    ? window.scheduler.yield()
+    : new Promise<void>((resolve) => setTimeout(resolve));
+
+/** Runs a long job a few milliseconds at a time and lets the browser do its own work in between. */
+async function inSlices(job: Generator<void>, signal: AbortSignal) {
+  let start = performance.now();
+  while (!job.next().done) {
+    if (performance.now() - start < SLICE_MS) continue;
+    await breathe();
+    signal.throwIfAborted();
+    start = performance.now();
+  }
+}
 
 /** The ride: camera, autopilot, sky and input. It knows nothing about the page around it. */
 export class Ride {
@@ -96,20 +113,21 @@ export class Ride {
   private painted = '';
   private held = false;
 
-  /** Builds the scene in short slices, so the page stays responsive while it loads. */
+  /** Builds and draws the scene in short slices, so the page stays responsive while it loads. */
   static async create(options: RideOptions) {
+    const { signal } = options;
+    await breathe();
     const ride = new Ride(options);
+    const { renderer, scene, camera, stage } = ride;
     try {
-      const slices = ride.build();
-      let sliceStart = performance.now();
-      while (!slices.next().done) {
-        if (performance.now() - sliceStart < 12) continue;
-        await nextTask();
-        options.signal.throwIfAborted();
-        sliceStart = performance.now();
-      }
-      await ride.renderer.compileAsync(ride.scene, ride.camera);
-      options.signal.throwIfAborted();
+      await breathe();
+      await inSlices(ride.build(), signal);
+      await renderer.compileAsync(scene, camera);
+      signal.throwIfAborted();
+      await inSlices(
+        stage.partByPart(() => renderer.render(scene, camera)),
+        signal,
+      );
       ride.listen();
       ride.resume();
       return ride;
@@ -170,7 +188,7 @@ export class Ride {
     yield* buildPlaces(stage);
     yield* buildPlants(stage);
     this.resize();
-    this.step(0, 0);
+    this.pose(0, 0);
   }
 
   // --- what the page can ask for
@@ -291,8 +309,14 @@ export class Ride {
 
   // --- one frame
 
-  /** Moves the ride by dt seconds. t is the time on the clock, which drives everything that sways. */
+  /** Moves the ride by dt seconds and draws it. */
   step(dt: number, t: number) {
+    this.pose(dt, t);
+    this.renderer.render(this.scene, this.camera);
+  }
+
+  /** Puts everything where it belongs. t is the time on the clock, which drives everything that sways. */
+  private pose(dt: number, t: number) {
     uTime.value = this.calm ? 0 : t;
     this.move(dt);
     const { world, clouds, ticks } = this.stage;
@@ -311,7 +335,6 @@ export class Ride {
     if (this.started) this.announceStop();
     this.paint();
     this.aimCamera(dt);
-    this.renderer.render(this.scene, this.camera);
   }
 
   /** Where he is, in stretches from 0 up to N. */
@@ -399,6 +422,10 @@ export class Ride {
     const aspect = width / height;
     const tall = aspect < 0.9;
     const k = smooth(0, 1, this.distance);
+    // On a phone held sideways the card covers the right half, so the rider moves to the middle of the left half.
+    if (height <= 500 && aspect >= 1.25)
+      camera.setViewOffset(width, height, width * 0.24 * (1 - k), 0, width, height);
+    else if (camera.view?.enabled) camera.clearViewOffset();
     const far = (R + 7.4) / HALF_VIEW / Math.min(1, aspect * 0.98);
     camera.position.set(this.lean * 1.6, R + 6.6, tall ? 29 : 23.5).lerp(spare.set(0, 0, far), k);
     camera.lookAt(spare.set(this.lean * 0.3, R + (tall ? -0.6 : 0.55), 0).lerp(origin, k));
@@ -417,8 +444,9 @@ export class Ride {
   // --- size and quality
 
   private resize() {
-    this.width = this.canvas.clientWidth || 1;
-    this.height = this.canvas.clientHeight || 1;
+    // If the styles fail to load, the canvas takes its size from this very code. The limit stops it growing.
+    this.width = Math.min(this.canvas.clientWidth, window.innerWidth) || 1;
+    this.height = Math.min(this.canvas.clientHeight, window.innerHeight) || 1;
     this.camera.aspect = this.width / this.height;
     this.camera.updateProjectionMatrix();
     this.renderer.setPixelRatio(Math.min(this.quality.step.pixelRatio, window.devicePixelRatio || 1));

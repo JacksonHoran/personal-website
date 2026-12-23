@@ -117,6 +117,8 @@ export class Kit {
   private readonly normal: number[] = [];
   private readonly smoothNormal: number[] = [];
   private readonly color: number[] = [];
+  /** Triangles share their corners, which keeps the scene small enough for phones. */
+  private readonly index: number[] = [];
 
   add(
     geo: THREE.BufferGeometry,
@@ -134,36 +136,36 @@ export class Kit {
   }
 
   raw(geo: THREE.BufferGeometry, color: Paint, matrix?: THREE.Matrix4) {
-    const g = geo.index ? geo.toNonIndexed() : geo.clone();
-    if (matrix) g.applyMatrix4(matrix);
-    const p = attribute(g, 'position');
-    const n = attribute(g, 'normal');
+    const g = matrix ? geo.clone().applyMatrix4(matrix) : geo;
+    const p = attribute(g, 'position').array;
+    const n = attribute(g, 'normal').array;
+    const count = p.length / 3;
+    const corners = g.index?.array ?? Uint32Array.from({ length: count }, (_, i) => i);
     // Outlines push along the average normal of each corner, so hard edges do not split open.
     const slot = new Map<number, number>();
-    const slots = new Uint32Array(p.count);
-    const sums: number[] = [];
-    for (let i = 0; i < p.count; i++) {
-      const key = corner(p.getX(i), p.getY(i), p.getZ(i));
+    const slots = new Uint32Array(count);
+    for (let i = 0; i < count; i++) {
+      const key = corner(p[i * 3]!, p[i * 3 + 1]!, p[i * 3 + 2]!);
       let s = slot.get(key);
-      if (s === undefined) {
-        s = sums.length;
-        slot.set(key, s);
-        sums.push(0, 0, 0);
-      }
+      if (s === undefined) slot.set(key, (s = slot.size * 3));
       slots[i] = s;
-      sums[s]! += n.getX(i);
-      sums[s + 1]! += n.getY(i);
-      sums[s + 2]! += n.getZ(i);
+    }
+    const sums = new Float64Array(slot.size * 3);
+    const first = this.position.length / 3;
+    for (const i of corners) {
+      const s = slots[i]!;
+      for (let k = 0; k < 3; k++) sums[s + k]! += n[i * 3 + k]!;
+      this.index.push(first + i);
     }
     const flat = typeof color === 'string' ? new THREE.Color(color) : null;
-    for (let i = 0; i < p.count; i++) {
-      const [x, y, z] = [p.getX(i), p.getY(i), p.getZ(i)];
+    for (let i = 0; i < count; i++) {
+      const [x, y, z] = [p[i * 3]!, p[i * 3 + 1]!, p[i * 3 + 2]!];
       const s = slots[i]!;
       const [sx, sy, sz] = [sums[s]!, sums[s + 1]!, sums[s + 2]!];
       const l = Math.hypot(sx, sy, sz) || 1;
       const c = flat ?? (color as Exclude<Paint, string>)(x, y, z);
       this.position.push(x, y, z);
-      this.normal.push(n.getX(i), n.getY(i), n.getZ(i));
+      this.normal.push(n[i * 3]!, n[i * 3 + 1]!, n[i * 3 + 2]!);
       this.smoothNormal.push(sx / l, sy / l, sz / l);
       this.color.push(c.r, c.g, c.b);
     }
@@ -180,6 +182,7 @@ export class Kit {
     const g = new THREE.BufferGeometry();
     for (const name of ['position', 'normal', 'smoothNormal', 'color'] as const)
       g.setAttribute(name, new THREE.Float32BufferAttribute(this[name], 3));
+    g.setIndex(this.index);
     return g;
   }
 
