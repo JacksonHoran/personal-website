@@ -1,0 +1,25 @@
+# dependencies and builds
+node_modules/
+.next*/
+out/
+*.tsbuildinfo
+next-env.d.ts
+
+# secrets
+.env
+.env.*
+!.env.example
+
+# personal documents. The résumé holds a phone number, so it never goes in Git.
+*.docx
+*.doc
+
+# test output
+test-results/
+playwright-report/
+.tmp/
+
+# system
+.DS_Store
+.vercel
+.claude/
