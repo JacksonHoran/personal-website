@@ -1,9 +1,9 @@
 'use client';
 
-import { useEffect, useRef, useState, type CSSProperties, type MouseEvent, type RefObject } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type MouseEvent } from 'react';
 import type { SiteContent } from '@/content/schema';
 import { fillIn, filled, isCareerStop, stopLabel } from '@/content/view';
-import type { Paint, Ride } from '@/scene/ride';
+import type { Paint } from '@/scene/ride';
 import { CardView } from './CardView';
 import { useMark } from './edit-context';
 import { ResumeBody } from './Resume';
@@ -12,10 +12,18 @@ import { Timeline } from './Timeline';
 import { useRide } from './use-ride';
 import './site.css';
 
+/** What the editor's preview can ask the site to do. */
+export interface SiteHandle {
+  /** Rides to a stop and waits there. */
+  go(stop: number): void;
+  showPlanet(): void;
+  showResume(open: boolean): void;
+}
+
 interface Props {
   content: SiteContent;
-  /** The editor's preview drives the ride through these. */
-  onReady?(ride: RefObject<Ride | null>): void;
+  /** Called once the ride is running, or has failed to start. */
+  onReady?(site: SiteHandle): void;
   onSign?(field: string): void;
 }
 
@@ -30,8 +38,6 @@ export function Site({ content, onReady, onSign }: Props) {
   const root = useRef<HTMLDivElement>(null);
   const fill = useRef<HTMLDivElement>(null);
   const play = useRef<HTMLButtonElement>(null);
-  const [fromSpace, setFromSpace] = useState(true);
-  const [started, setStarted] = useState(false);
   const [resumeOpen, setResumeOpen] = useState(false);
 
   // Sky and progress change on every frame of the ride, so they skip React.
@@ -40,30 +46,28 @@ export function Site({ content, onReady, onSign }: Props) {
     root.current?.style.setProperty('--ink', text);
     if (fill.current) fill.current.style.width = `${progress * 100}%`;
   };
-  const { ride, state, stop, riding } = useRide({ canvas, content, onPaint, onSign });
+  const { ride, state, stop, riding, fromSpace } = useRide({ canvas, content, onPaint, onSign });
   const shown = useDelayed(stop, SWAP_MS);
 
   useEffect(() => {
-    if (state === 'ready') onReady?.(ride);
+    if (state === 'loading') return;
+    onReady?.({
+      go(index) {
+        ride.current?.go(index);
+        ride.current?.setAuto(false);
+      },
+      showPlanet: () => ride.current?.showPlanet(),
+      showResume: setResumeOpen,
+    });
   }, [state, ride, onReady]);
   useEffect(() => ride.current?.setPaused(resumeOpen), [resumeOpen, ride]);
 
   const start = () => {
     ride.current?.start();
-    setFromSpace(false);
-    setStarted(true);
     // The Start button is about to disappear. Keyboard focus moves to the control that replaces it.
     requestAnimationFrame(() => play.current?.focus({ preventScroll: true }));
   };
-  const go = (index: number) => {
-    ride.current?.go(index);
-    setFromSpace(false);
-    setStarted(true);
-  };
-  const showPlanet = () => {
-    ride.current?.showPlanet();
-    setFromSpace(true);
-  };
+  const showPlanet = () => ride.current?.showPlanet();
   const openResume = (e: MouseEvent) => {
     // A new tab or window still gets the résumé page.
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
@@ -126,6 +130,8 @@ export function Site({ content, onReady, onSign }: Props) {
       </main>
     );
 
+  // He has a stop as soon as he has set off once.
+  const started = stop !== null;
   const here = shown === null ? undefined : stops[shown];
   const arrived = shown === stop && !fromSpace;
   const banner = here?.visible ? (here.banner ?? '') : '';
@@ -192,7 +198,7 @@ export function Site({ content, onReady, onSign }: Props) {
           content={content}
           stop={stop ?? -1}
           riding={riding}
-          onGo={go}
+          onGo={(index) => ride.current?.go(index)}
           onMap={showPlanet}
           onToggle={() => ride.current?.toggleAuto()}
           fillRef={fill}

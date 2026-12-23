@@ -34,6 +34,7 @@ export function useRide({ canvas, content, onPaint, onSign }: Options) {
   const [state, setState] = useState<RideState>('loading');
   const [stop, setStop] = useState<number | null>(null);
   const [riding, setRiding] = useState(false);
+  const [fromSpace, setFromSpace] = useState(true);
   const paint = useEffectEvent(onPaint);
   const sign = useEffectEvent((field: string) => onSign?.(field));
   const currentContent = useEffectEvent(() => content);
@@ -53,6 +54,7 @@ export function useRide({ canvas, content, onPaint, onSign }: Options) {
         signal: leaving.signal,
         onStop: setStop,
         onAutoChange: setRiding,
+        onView: setFromSpace,
         onPaint: (p) => paint(p),
         onSign: (field) => sign(field),
       });
@@ -76,5 +78,5 @@ export function useRide({ canvas, content, onPaint, onSign }: Options) {
 
   useEffect(() => ride.current?.setContent(content), [content]);
 
-  return { ride, state, stop, riding };
+  return { ride, state, stop, riding, fromSpace };
 }

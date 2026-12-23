@@ -25,6 +25,8 @@ export interface RideEvents {
   /** The nearest stop changed. The number is a position in the list of stops. */
   onStop(stop: number): void;
   onAutoChange(riding: boolean): void;
+  /** The camera is heading out to the whole planet, or down to the road. */
+  onView(planet: boolean): void;
   /** Called only when a color or the progress changed since the last frame. */
   onPaint(paint: Paint): void;
   /** A sign was clicked. The editor uses this to open its field. */
@@ -190,14 +192,14 @@ export class Ride {
 
   /** Swoops down to the rider and sets off. */
   start() {
-    this.distanceGoal = 0;
+    this.setView(0);
     if (this.started) return;
     this.started = true;
     this.setAuto(!this.calm);
   }
 
   showPlanet() {
-    this.distanceGoal = 1;
+    this.setView(1);
   }
 
   /** Rides to a stop, forward or back. */
@@ -215,6 +217,13 @@ export class Ride {
     const stops = direction > 0 ? this.career : [...this.career].reverse();
     const to = stops.find((s) => (SPOTS[s]! - from) * direction > 0.1);
     if (to !== undefined) this.go(to);
+  }
+
+  /** Switches the autopilot without touching anything else. */
+  setAuto(auto: boolean) {
+    if (auto === this.auto) return;
+    this.auto = auto;
+    this.events.onAutoChange(auto);
   }
 
   toggleAuto() {
@@ -256,7 +265,8 @@ export class Ride {
     this.position = stretch * GAP;
     this.velocity = 0;
     this.goal = null;
-    this.distance = this.distanceGoal = 0;
+    this.setView(0);
+    this.distance = 0;
     this.spin = 0;
     this.setAuto(false);
   }
@@ -310,10 +320,10 @@ export class Ride {
     return stopAtStretch(Math.round(this.along));
   }
 
-  private setAuto(auto: boolean) {
-    if (auto === this.auto) return;
-    this.auto = auto;
-    this.events.onAutoChange(auto);
+  private setView(distance: 0 | 1) {
+    if (distance === this.distanceGoal) return;
+    this.distanceGoal = distance;
+    this.events.onView(distance === 1);
   }
 
   private move(dt: number) {

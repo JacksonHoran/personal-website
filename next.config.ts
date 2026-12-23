@@ -14,7 +14,9 @@ const config: NextConfig = {
   distDir: process.env.NEXT_DIST_DIR || '.next',
   poweredByHeader: false,
   devIndicators: false,
-  experimental: { authInterrupts: true },
+  // Without these, the development server adds files for AI tools to this folder.
+  agentRules: false,
+  experimental: { authInterrupts: true, agentUpgrade: false },
   headers: async () => [
     { source: '/:path*', headers: securityHeaders },
     { source: '/edit/:path*', headers: hidden },

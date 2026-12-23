@@ -1,0 +1,33 @@
+import { siteSchema, SCHEMA_VERSION, type SiteContent } from '@/content/schema';
+import type { Published } from './state';
+
+/** The unpublished draft, kept in this browser so a refresh or a crash never loses work. */
+
+const KEY = 'site-editor-draft';
+
+export interface SavedDraft {
+  base: Published;
+  draft: SiteContent;
+}
+
+export function readDraft(): SavedDraft | null {
+  try {
+    const saved = JSON.parse(localStorage.getItem(KEY) ?? 'null') as SavedDraft | null;
+    // The draft itself may be half finished, so only the version it started from has to be valid.
+    if (saved?.draft?.schemaVersion !== SCHEMA_VERSION) return null;
+    return siteSchema.safeParse(saved.base.content).success ? saved : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Returns false when the browser has no room or does not allow storage. */
+export function writeDraft(saved: SavedDraft | null): boolean {
+  try {
+    if (saved) localStorage.setItem(KEY, JSON.stringify(saved));
+    else localStorage.removeItem(KEY);
+    return true;
+  } catch {
+    return false;
+  }
+}
