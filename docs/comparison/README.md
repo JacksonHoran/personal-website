@@ -29,7 +29,7 @@ Differences: none.
 
 ## Medway, Foreman
 
-Differences: The card follows the résumé: "seasonal" added, and the three-week grace period removed because the résumé does not mention it.
+Differences: There is no banner, as the brief asks. The card follows the résumé: "seasonal" added, and the three-week grace period removed because the résumé does not mention it.
 
 ![Medway, Foreman, prototype and new site](03-foreman-medway.jpg)
 
@@ -45,11 +45,11 @@ Differences: none.
 
 ![Atlantic coast, scenery, prototype and new site](05-scenery-atlantic.jpg)
 
-## Heading west
+## Off To College
 
-Differences: none.
+Differences: The banner says "Off To College" instead of "Heading west", as the brief asks.
 
-![Heading west, prototype and new site](06-heading-west.jpg)
+![Off To College, prototype and new site](06-heading-west.jpg)
 
 ## Loyola Chicago, Education
 
@@ -57,11 +57,11 @@ Differences: The coursework follows the résumé.
 
 ![Loyola Chicago, Education, prototype and new site](07-education-loyola-chicago.jpg)
 
-## Rock wall, Route setter
+## Rock wall, Crew Lead
 
-Differences: The title is "Rock Wall Lead", as on the résumé, and the text follows it.
+Differences: The banner says "Halas rock wall" and the timeline says "Crew Lead", as the brief asks. The card title is "Rock Wall Lead", as on the résumé, and the text follows it.
 
-![Rock wall, Route setter, prototype and new site](08-route-setter.jpg)
+![Rock wall, Crew Lead, prototype and new site](08-route-setter.jpg)
 
 ## Leadership
 

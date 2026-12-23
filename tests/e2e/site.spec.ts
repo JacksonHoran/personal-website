@@ -86,8 +86,8 @@ test('scenery stops show no banner and no card', async ({ page }) => {
 test('on a phone held sideways the card covers neither the banner nor the timeline', async ({ page }) => {
   await page.setViewportSize({ width: 844, height: 390 });
   await startRide(page);
-  await standAt(page, 2);
-  await atStop(page, 'medway');
+  await standAt(page, 8);
+  await atStop(page, 'wall');
   await page.waitForTimeout(900);
   const card = (await page.locator('.card').boundingBox())!;
   const bar = (await page.locator('.bar').boundingBox())!;
@@ -96,6 +96,7 @@ test('on a phone held sideways the card covers neither the banner nor the timeli
     words.selectNodeContents(banner);
     return words.getBoundingClientRect().right;
   });
+  expect(wordsEnd).toBeGreaterThan(0);
   expect(wordsEnd).toBeLessThan(card.x);
   expect(card.y + card.height).toBeLessThanOrEqual(bar.y);
 });

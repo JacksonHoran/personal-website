@@ -82,7 +82,6 @@
     {
       "id": "medway",
       "visible": true,
-      "banner": "Medway",
       "timelineLabel": "Foreman",
       "sky": {
         "top": "#8fd3e8",
@@ -131,7 +130,7 @@
     {
       "id": "west",
       "visible": true,
-      "banner": "Heading west",
+      "banner": "Off To College",
       "sky": {
         "top": "#ffd98c",
         "bottom": "#fff6dc",
@@ -164,8 +163,8 @@
     {
       "id": "wall",
       "visible": true,
-      "banner": "The rock wall",
-      "timelineLabel": "Route setter",
+      "banner": "Halas rock wall",
+      "timelineLabel": "Crew Lead",
       "sky": {
         "top": "#a7dcd8",
         "bottom": "#f2fbea",

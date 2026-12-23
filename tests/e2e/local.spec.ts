@@ -155,16 +155,16 @@ test('clicking anything on the site opens its field', async ({ page }) => {
   await expect(preview.locator('.card h2')).toHaveText('Foreman');
   await preview.locator('.card dt').first().click();
   await focused('stops.2.card.stats.0.value');
-  // The banner is behind the 3D scene, so the click goes to the canvas in front of it.
-  await expect(preview.locator('.banner')).toHaveCSS('opacity', '1');
-  const banner = (await preview.locator('.banner').boundingBox())!;
-  await page.mouse.click(banner.x + banner.width / 2, banner.y + banner.height * 0.3);
-  await focused('stops.2.banner');
   // The sign hangs on the wall, so its place on screen has to be found first.
   await button(page, 'Stops').click();
   await page.getByRole('button', { name: /Product screen/ }).click();
   await previewStop(preview, 'pennygate');
   await page.waitForTimeout(3000);
+  // The banner is behind the 3D scene, so the click goes to the canvas in front of it.
+  await expect(preview.locator('.banner')).toHaveCSS('opacity', '1');
+  const banner = (await preview.locator('.banner').boundingBox())!;
+  await page.mouse.click(banner.x + banner.width * 0.72, banner.y + banner.height * 0.2);
+  await focused('stops.9.banner');
   const box = (await preview.locator('canvas').boundingBox())!;
   const sign = page.locator('[id="field:signs.pennygateScreen"]');
   for (let i = 0; i < 60 && !(await sign.count()); i++) {
