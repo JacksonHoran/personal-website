@@ -1,0 +1,528 @@
+/* The ride fills the window. Layers from back to front: sky, banner, ocean, canvas, everything else. */
+.ride {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  color-scheme: light;
+}
+.sky,
+.ride canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.ride canvas {
+  touch-action: none;
+  cursor: grab;
+}
+.banner {
+  position: absolute;
+  top: max(66px, 10vh);
+  right: 0;
+  left: 0;
+  color: var(--ink);
+  font: 800 min(15vw, calc(170vw / var(--letters)), 23.5vh) / 0.95 var(--display);
+  letter-spacing: -0.03em;
+  text-align: center;
+  white-space: nowrap;
+  pointer-events: none;
+  transition:
+    opacity 0.4s,
+    transform 0.5s;
+}
+.banner.out {
+  opacity: 0;
+  transform: translateY(24px);
+}
+.from-space .banner {
+  visibility: hidden;
+}
+
+/* A flat stand-in for the planet, so the name is readable before any 3D has loaded */
+.ocean {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: min(74vh, 72vw);
+  aspect-ratio: 1;
+  border: min(1.6vh, 1.6vw) solid #7cc96b;
+  border-radius: 50%;
+  background: #1a7db8;
+  transform: translate(-50%, -50%);
+  transition: opacity 0.6s;
+  pointer-events: none;
+}
+.ready .ocean {
+  opacity: 0;
+}
+.ride canvas {
+  opacity: 0;
+  transition: opacity 0.6s;
+}
+.ready canvas {
+  opacity: 1;
+}
+
+.intro {
+  position: absolute;
+  inset: 0;
+  isolation: isolate;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  color: #fff;
+  text-align: center;
+  text-shadow: 0 2px 0 #0b5b84;
+  pointer-events: none;
+  transition:
+    opacity 0.5s,
+    visibility 0.5s;
+}
+/* Deeper water behind the words, for contrast */
+.intro::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  top: 50%;
+  left: 50%;
+  width: min(68vh, 68vw);
+  aspect-ratio: 1.35;
+  background: radial-gradient(closest-side, rgb(6 58 98 / 46%) 45%, transparent);
+  transform: translate(-50%, -50%);
+}
+.intro.off {
+  opacity: 0;
+  visibility: hidden;
+}
+.intro h1 {
+  max-width: min(58vh, 74vw);
+  font-size: min(12vh, 13vw, 98px);
+  line-height: 0.88;
+  letter-spacing: -0.03em;
+}
+.intro p {
+  max-width: min(46vh, 62vw, 330px);
+  margin: 16px 0 18px;
+  font-weight: 600;
+  line-height: 1.35;
+  text-wrap: balance;
+}
+.intro .actions {
+  justify-content: center;
+}
+.intro button,
+.intro .btn {
+  min-height: 50px;
+  padding: 0 21px;
+  text-shadow: none;
+  pointer-events: auto;
+}
+.intro button:disabled {
+  background: var(--red);
+  color: #fff;
+  cursor: progress;
+}
+/* Without JavaScript nothing can start, so only the résumé link is offered. */
+@media (scripting: none) {
+  .start,
+  .who {
+    display: none;
+  }
+}
+
+.site-header {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 12px 18px;
+  pointer-events: none;
+}
+.site-header > * {
+  pointer-events: auto;
+}
+.who {
+  margin-right: auto;
+  padding: 0 4px;
+  background: none;
+  color: var(--ink);
+  font: 800 22px/1 var(--display);
+}
+.who:hover {
+  background: none;
+  color: var(--ink);
+  text-decoration: underline;
+}
+.from-space .who,
+.from-space .controls {
+  opacity: 0;
+  visibility: hidden;
+}
+
+.controls {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  padding: 0 18px 12px;
+  pointer-events: none;
+  transition: opacity 0.5s;
+}
+.card {
+  width: min(430px, 100%);
+  max-height: calc(100vh - 150px);
+  max-height: calc(100dvh - 150px);
+  margin: 0 0 12px auto;
+  padding: 18px 22px 20px;
+  overflow-y: auto;
+  border-radius: 14px;
+  background: #fff;
+  pointer-events: auto;
+  transition:
+    opacity 0.35s,
+    transform 0.35s,
+    visibility 0.35s;
+}
+.card.out {
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(16px);
+}
+.card h2 {
+  font-size: 27px;
+}
+.card .organization {
+  margin-top: 4px;
+  font-weight: 600;
+}
+.card .when {
+  color: var(--grey);
+}
+.card .body {
+  margin-top: 9px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.card .stats {
+  display: flex;
+  gap: 8px 20px;
+  margin: 12px 0 2px;
+}
+.card .stats div {
+  flex: 1 1 0;
+}
+.card dt {
+  color: var(--red);
+  font-size: 32px;
+  white-space: nowrap;
+}
+.card dd {
+  margin-top: 2px;
+  font-size: 14px;
+  line-height: 1.3;
+}
+.card .list {
+  margin-top: 10px;
+}
+.card .list li {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  padding: 7px 0;
+  border-top: 1px solid var(--line);
+}
+.card img {
+  display: block;
+  width: 100%;
+  max-height: 30vh;
+  margin-top: 12px;
+  border-radius: 8px;
+  object-fit: cover;
+}
+.card .actions {
+  margin-top: 14px;
+}
+.card .actions .btn:not(.go, .dark) {
+  background: var(--mist);
+}
+.card .actions .btn:not(.go, .dark):hover {
+  background: var(--navy);
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px;
+  border-radius: 14px;
+  background: #fff;
+  pointer-events: auto;
+}
+.bar .map {
+  background: var(--mist);
+}
+.bar .map:hover {
+  background: var(--navy);
+}
+.bar .short {
+  display: none;
+}
+.bar .go {
+  min-width: 88px;
+}
+.track {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: row-reverse;
+  justify-content: space-between;
+  height: 44px;
+  margin: 0 46px;
+}
+.track::before,
+.fill {
+  content: '';
+  position: absolute;
+  top: 11px;
+  right: 0;
+  left: 0;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--line);
+}
+.fill {
+  left: auto;
+  width: 0;
+  background: var(--red);
+}
+.track button {
+  position: relative;
+  width: 44px;
+  margin: 0 -22px;
+  padding: 0;
+  background: none;
+  font-size: 14px;
+}
+.track button:hover {
+  background: none;
+  color: var(--navy);
+}
+.track button::before {
+  content: '';
+  position: absolute;
+  top: 6px;
+  left: 15px;
+  width: 14px;
+  height: 14px;
+  border: 4px solid #aab4ca;
+  border-radius: 50%;
+  background: #fff;
+}
+.track .past::before {
+  border-color: var(--red);
+}
+.track [aria-current]::before {
+  border-color: var(--red);
+  background: var(--red);
+  transform: scale(1.35);
+}
+.track span {
+  position: absolute;
+  top: 26px;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.track [aria-current] span {
+  color: #b02a20;
+  font-weight: 700;
+}
+.track button:hover span {
+  text-decoration: underline;
+}
+
+.resume-panel {
+  position: fixed;
+  inset: 0 0 0 auto;
+  width: min(680px, 100%);
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 0;
+  background: #fff;
+  color: var(--navy);
+  transform: translateX(105%);
+  transition:
+    transform 0.4s cubic-bezier(0.2, 0.9, 0.3, 1),
+    overlay 0.4s allow-discrete,
+    display 0.4s allow-discrete;
+}
+.resume-panel[open] {
+  transform: none;
+}
+@starting-style {
+  .resume-panel[open] {
+    transform: translateX(105%);
+  }
+}
+.resume-panel::backdrop {
+  background: none;
+}
+.resume-sheet {
+  position: relative;
+  min-height: 100%;
+  padding: 36px 44px 40px;
+}
+.resume-sheet > .actions {
+  margin-top: 28px;
+}
+.close {
+  position: absolute;
+  top: 26px;
+  right: 22px;
+  width: 44px;
+  padding: 0;
+  background: var(--navy);
+}
+.close svg {
+  width: 13px;
+  fill: none;
+  stroke: #fff;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+/* The page when 3D cannot run: the same sky and name, then the résumé */
+.no-3d .site-header {
+  position: static;
+  background: #ffd05c;
+}
+.no-3d-intro {
+  padding: 40px 24px 48px;
+  background: linear-gradient(#ffd05c, #fff1cd);
+  text-align: center;
+}
+.no-3d-intro h1 {
+  font-size: min(13vw, 84px);
+  line-height: 0.92;
+  letter-spacing: -0.03em;
+}
+.no-3d-intro p {
+  margin-top: 14px;
+  font-weight: 600;
+}
+.no-3d-resume {
+  max-width: 800px;
+  margin: 0 auto;
+  padding: 28px 24px 56px;
+}
+.no-3d-resume .note {
+  margin-bottom: 14px;
+  color: var(--grey);
+}
+
+@media (max-width: 1060px) {
+  .track span {
+    visibility: hidden;
+  }
+  .track [aria-current] span {
+    visibility: visible;
+  }
+}
+@media (max-width: 640px) {
+  .site-header {
+    gap: 5px;
+    padding: 8px 10px;
+  }
+  .site-header .btn {
+    padding: 0 11px;
+    font-size: 15px;
+  }
+  .who {
+    font-size: 18px;
+  }
+  .banner {
+    top: 72px;
+  }
+  .controls {
+    padding: 0 10px 10px;
+  }
+  .card {
+    margin-bottom: 8px;
+    padding: 14px 16px 15px;
+    font-size: 15px;
+  }
+  .card h2 {
+    font-size: 23px;
+  }
+  .card dt {
+    font-size: 26px;
+  }
+  .card .body {
+    line-height: 1.38;
+  }
+  .bar {
+    gap: 2px;
+  }
+  .bar .map {
+    padding: 0 10px;
+    font-size: 15px;
+  }
+  .bar .long {
+    display: none;
+  }
+  .bar .short {
+    display: inline;
+  }
+  .bar .go {
+    min-width: 70px;
+    padding: 0 10px;
+  }
+  .track {
+    margin: 0 24px;
+  }
+  .track button {
+    width: 26px;
+    margin: 0 -13px;
+  }
+  .track button::before {
+    left: 6px;
+  }
+  .track [aria-current] span {
+    transform: translateX(var(--nudge, 0));
+  }
+  .resume-sheet {
+    padding: 24px 20px 32px;
+  }
+  .close {
+    top: 18px;
+    right: 16px;
+  }
+}
+@media (max-width: 380px) {
+  .site-header .btn {
+    padding: 0 9px;
+    font-size: 14px;
+  }
+  .who {
+    padding: 0 2px;
+    font-size: 16px;
+  }
+}
+@media (max-height: 620px) and (min-width: 641px) {
+  .card {
+    padding: 13px 18px 14px;
+    font-size: 15px;
+  }
+  .card .body {
+    line-height: 1.35;
+  }
+}

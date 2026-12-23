@@ -1,0 +1,437 @@
+{
+  "schemaVersion": 1,
+  "person": {
+    "name": "Jackson Horan",
+    "tagline": "Computer science at Loyola University Chicago, class of 2027",
+    "location": "Holliston, MA",
+    "email": "jacksonhoran1@gmail.com",
+    "linkedin": "https://www.linkedin.com/in/jacksonhoran",
+    "github": "https://github.com/JacksonHoran"
+  },
+  "seo": {
+    "title": "Jackson Horan | Interactive résumé",
+    "description": "Computer science student at Loyola University Chicago, graduating May 2027. Ride along through my work, projects and skills, or read my résumé."
+  },
+  "ui": {
+    "start": "Start the ride",
+    "loading": "Loading the ride",
+    "keepRiding": "Keep riding",
+    "readResume": "Read the résumé",
+    "resume": "Résumé",
+    "linkedin": "LinkedIn",
+    "email": "Email",
+    "github": "GitHub",
+    "emailMe": "Email me",
+    "map": "Whole planet",
+    "mapShort": "Map",
+    "play": "Ride",
+    "pause": "Pause",
+    "close": "Close",
+    "downloadPdf": "Download PDF",
+    "backToRide": "Take the ride",
+    "educationHeading": "Education",
+    "experienceHeading": "Experience",
+    "projectsHeading": "Projects",
+    "leadershipHeading": "Leadership",
+    "skillsHeading": "Skills",
+    "interestsHeading": "Interests",
+    "sceneDescription": "A cartoon planet with a cyclist riding west from Boston to Chicago, past the places in my résumé. The résumé page has the same information in text.",
+    "timelineLabel": "Career timeline",
+    "rideTo": "Ride to {stop}",
+    "nowAt": "Now at {stop}",
+    "no3d": "The 3D ride cannot run in this browser. Here is my full résumé instead.",
+    "notFoundTitle": "This road ends here",
+    "notFoundBody": "There is no page at this address."
+  },
+  "stops": [
+    {
+      "id": "boston",
+      "visible": true,
+      "banner": "Boston",
+      "timelineLabel": "Profile",
+      "sky": {
+        "top": "#ffd05c",
+        "bottom": "#fff1cd",
+        "text": "#17365c"
+      },
+      "card": {
+        "heading": "Jackson Horan",
+        "organization": "Computer science student, Loyola University Chicago",
+        "body": "From Massachusetts, now in Chicago. I write code, build projects and lead teams that finish on time.",
+        "stats": [
+          {
+            "value": "3.9",
+            "label": "GPA"
+          },
+          {
+            "value": "May 2027",
+            "label": "graduation"
+          }
+        ]
+      }
+    },
+    {
+      "id": "fenway",
+      "visible": true,
+      "sky": {
+        "top": "#7fd0f2",
+        "bottom": "#e2f6ff",
+        "text": "#17427a"
+      }
+    },
+    {
+      "id": "medway",
+      "visible": true,
+      "banner": "Medway",
+      "timelineLabel": "Foreman",
+      "sky": {
+        "top": "#8fd3e8",
+        "bottom": "#eaf8ea",
+        "text": "#1b5345"
+      },
+      "card": {
+        "heading": "Foreman",
+        "organization": "M.J. Coakley Landscape, Medway, MA",
+        "dates": "May 2024 to August 2025, seasonal",
+        "body": "Led teams of 3 to 6 people and brought six new employees on board.",
+        "stats": [
+          {
+            "value": "94%",
+            "label": "of projects on time"
+          },
+          {
+            "value": "30+",
+            "label": "projects a season"
+          },
+          {
+            "value": "84",
+            "label": "straight workdays with no injuries"
+          }
+        ]
+      }
+    },
+    {
+      "id": "washington",
+      "visible": true,
+      "sky": {
+        "top": "#93b7f0",
+        "bottom": "#ebf2ff",
+        "text": "#2b3c7d"
+      }
+    },
+    {
+      "id": "atlantic",
+      "visible": true,
+      "sky": {
+        "top": "#8fdcea",
+        "bottom": "#fdf6dc",
+        "text": "#1b5f73"
+      }
+    },
+    {
+      "id": "west",
+      "visible": true,
+      "banner": "Heading west",
+      "sky": {
+        "top": "#ffd98c",
+        "bottom": "#fff6dc",
+        "text": "#7a4310"
+      }
+    },
+    {
+      "id": "loyola",
+      "visible": true,
+      "banner": "Loyola Chicago",
+      "timelineLabel": "Education",
+      "sky": {
+        "top": "#89cdf1",
+        "bottom": "#eef7f7",
+        "text": "#7a1232"
+      },
+      "card": {
+        "heading": "B.S. in Computer Science",
+        "organization": "Loyola University Chicago",
+        "dates": "Expected May 2027",
+        "body": "Coursework in programming languages, machine learning, data structures and algorithms, computer security, discrete structures, and probability and statistics.",
+        "stats": [
+          {
+            "value": "3.9",
+            "label": "GPA out of 4.0"
+          }
+        ]
+      }
+    },
+    {
+      "id": "wall",
+      "visible": true,
+      "banner": "The rock wall",
+      "timelineLabel": "Route setter",
+      "sky": {
+        "top": "#a7dcd8",
+        "bottom": "#f2fbea",
+        "text": "#14525a"
+      },
+      "card": {
+        "heading": "Rock Wall Lead",
+        "organization": "Halas Recreation Center, Chicago, IL",
+        "dates": "August 2024 to present",
+        "body": "Supervise 4 to 5 route setters each week as we plan, build and test new routes. Asked climbers what kept them off the top ropes, which helped double usage from Spring to Fall 2025.",
+        "stats": [
+          {
+            "value": "100%",
+            "label": "increase in top-rope use"
+          },
+          {
+            "value": "100+",
+            "label": "new routes a semester"
+          }
+        ]
+      }
+    },
+    {
+      "id": "leadership",
+      "visible": true,
+      "banner": "Leadership",
+      "timelineLabel": "Leadership",
+      "sky": {
+        "top": "#8ccff0",
+        "bottom": "#eefadf",
+        "text": "#1d5a3c"
+      },
+      "card": {
+        "heading": "Alpha Kappa Psi",
+        "organization": "Member, Gamma Iota chapter, Chicago, IL",
+        "dates": "September 2025 to present",
+        "body": "Completed a rigorous program in leadership, communication and public speaking, with mock interviews, corporate presentations, networking events and alumni outreach.",
+        "stats": [
+          {
+            "value": "7 weeks",
+            "label": "of professional development"
+          }
+        ]
+      }
+    },
+    {
+      "id": "pennygate",
+      "visible": true,
+      "banner": "Pennygate",
+      "timelineLabel": "Pennygate",
+      "sky": {
+        "top": "#a5dfc9",
+        "bottom": "#f3fbe9",
+        "text": "#14564a"
+      },
+      "card": {
+        "heading": "Pennygate",
+        "organization": "Personal project",
+        "body": "A project I designed and built."
+      }
+    },
+    {
+      "id": "internship",
+      "visible": false,
+      "banner": "Internship",
+      "timelineLabel": "Internship",
+      "sky": {
+        "top": "#93d8e6",
+        "bottom": "#f3fbe8",
+        "text": "#0f5560"
+      },
+      "card": {
+        "heading": "Software Development Intern",
+        "organization": "HydraCor, Windham, NH (hybrid)",
+        "dates": "May 2026 to present",
+        "body": "Built asset compliance tracking end to end, from data model to UI. It is live in production and shows hospitals when privacy curtains, HEPA filters, sharps containers and other assets are due for replacement."
+      }
+    },
+    {
+      "id": "skills",
+      "visible": true,
+      "banner": "Skills",
+      "timelineLabel": "Skills",
+      "sky": {
+        "top": "#ffd76a",
+        "bottom": "#fff5d2",
+        "text": "#7a3410"
+      },
+      "card": {
+        "heading": "Skills",
+        "organization": "What I work with",
+        "list": [
+          {
+            "label": "Languages",
+            "text": "Python, Java, PHP and JavaScript"
+          },
+          {
+            "label": "Web",
+            "text": "Vue, CakePHP, Tailwind CSS and MariaDB"
+          },
+          {
+            "label": "Tools",
+            "text": "Claude Code, Git, Docker and Linux"
+          }
+        ]
+      }
+    },
+    {
+      "id": "airport",
+      "visible": true,
+      "banner": "Ready for takeoff",
+      "sky": {
+        "top": "#6fcbe6",
+        "bottom": "#dff7f1",
+        "text": "#0f4f7a"
+      }
+    },
+    {
+      "id": "next",
+      "visible": true,
+      "banner": "What's next",
+      "timelineLabel": "What's next",
+      "sky": {
+        "top": "#ffd9a0",
+        "bottom": "#fff8e2",
+        "text": "#7d2342"
+      },
+      "card": {
+        "heading": "Let's talk",
+        "organization": "Graduating May 2027",
+        "body": "If you are building something and need someone who can code, do the math and lead a team, I would like to hear about it.",
+        "contact": true
+      }
+    }
+  ],
+  "signs": {
+    "fenwayPark": "Fenway Park",
+    "fenwayVisitors": "Visitors",
+    "fenwayVisitorsScore": "001000",
+    "fenwayHome": "Boston",
+    "fenwayHomeScore": "010203",
+    "roadSignFar": "Chicago",
+    "roadSignFarMiles": "1,000",
+    "roadSignNear": "Boston",
+    "roadSignNearMiles": "0",
+    "loyolaBanner": "Loyola",
+    "rockWall": "Rock wall",
+    "seasonBudget": "Season budget",
+    "pennygateScreen": "Pennygate",
+    "internship": "Internship",
+    "departures": "Departures",
+    "signpostTop": "What's next",
+    "signpostMiddle": "Chicago",
+    "signpostBottom": "Boston",
+    "whatsNext": "What's next"
+  },
+  "billboards": [
+    {
+      "heading": "Languages",
+      "lines": [
+        "Python",
+        "Java",
+        "PHP and JavaScript"
+      ]
+    },
+    {
+      "heading": "Web",
+      "lines": [
+        "Vue",
+        "CakePHP",
+        "Tailwind CSS"
+      ]
+    },
+    {
+      "heading": "Tools",
+      "lines": [
+        "Git and Docker",
+        "Linux",
+        "Claude Code"
+      ]
+    }
+  ],
+  "resume": {
+    "education": [
+      {
+        "title": "B.S. in Computer Science",
+        "organization": "Loyola University Chicago, College of Arts and Sciences, Chicago, IL",
+        "dates": "Expected May 2027",
+        "bullets": [
+          "3.9 out of 4.0 GPA",
+          "Relevant coursework: Theory of Programming Languages, Machine Learning, Data Structures and Algorithms, Computer Security, Calculus I and II, Discrete Structures, Probability and Statistics, CLI"
+        ],
+        "visible": true
+      }
+    ],
+    "experience": [
+      {
+        "title": "Software Development Intern",
+        "organization": "HydraCor, Windham, NH (hybrid)",
+        "dates": "May 2026 to present",
+        "bullets": [
+          "Asset Compliance: Built end to end, from data model to UI, and now live in production to show hospitals when privacy curtains, HEPA filters, sharps containers, and other assets are due for replacement",
+          "Asset Compliance: Modeled the replacement rules behind each asset's due date, triggered by dynamic schedules, reworking legacy code into a reusable foundation that 2 newer Tracer tools now depend on",
+          "Demo Data Generator: Replaced slow manual entry by sales and QA with a 1-click generation of large datasets, using seeded randomness for unique or repeatable batches and tracking every generated row so demo data can be fully removed",
+          "AI Tooling: Extended the demo data generator with an autonomous agentic workflow that turns a simple prompt into a domain-specific demo scenario, building and verifying the output on its own before a final human review",
+          "Dark Mode: Introduced app-wide dark mode with a Tailwind token system that derives light and dark colors from 1 class, so developers no longer write separate values for each mode and colors stay consistent across the app",
+          "Custom Theming: Built a color engine that turns a company's brand colors into complete primary and secondary palettes, letting developers create components that automatically match each customer's branding across the app",
+          "Custom Theming: Launched an admin tool that lets enterprise customers apply their branding, preview components, and check WCAG contrast ratios, with automatic warnings when a color choice fails accessibility standards",
+          "Legacy Code Cleanup: Migrated the Tracer front end off a legacy component library and removed its directory, then deleted numerous dead CakePHP plugins to cut unused code from the codebase",
+          "Collaboration: Plan and scope features with fellow developers and technical leadership, take part in regular code reviews, and resolve bugs across the front end, back end, and database"
+        ],
+        "visible": true
+      },
+      {
+        "title": "Rock Wall Lead",
+        "organization": "Halas Recreation Center, Chicago, IL",
+        "dates": "August 2024 to present",
+        "bullets": [
+          "Supervise 4-5 route setters during weekly shifts to plan, build, and test 100+ new routes per semester, enforce top-rope safety standards, and help recruit and train new staff in customer service and rope systems",
+          "Contributed to a 100% increase in top-rope usage from Spring to Fall 2025 by soliciting patron feedback on barriers to entry with the top-rope experience, route variety, staff-only areas, and rental gear availability"
+        ],
+        "visible": true
+      },
+      {
+        "title": "Foreman",
+        "organization": "M.J. Coakley Landscape, Medway, MA",
+        "dates": "May 2024 to August 2025, seasonal",
+        "bullets": [
+          "Led teams of 3-6 members on 30+ projects per season with a 94% on-time completion rate, successfully onboarded 6 new employees, and oversaw job sites for 84 consecutive workdays without a work-related injury"
+        ],
+        "visible": true
+      }
+    ],
+    "projects": [
+      {
+        "title": "Pennygate",
+        "organization": "Personal project",
+        "bullets": [],
+        "visible": true
+      }
+    ],
+    "leadership": [
+      {
+        "title": "Member, Gamma Iota chapter",
+        "organization": "Alpha Kappa Psi Professional Fraternity, Chicago, IL",
+        "dates": "September 2025 to present",
+        "bullets": [
+          "Completed a rigorous 7-week professional development program focused on leadership, communication, and public speaking through mock interviews, corporate presentations, networking events, and alumni outreach"
+        ],
+        "visible": true
+      }
+    ],
+    "skills": [
+      "Claude Code",
+      "Python",
+      "Java",
+      "PHP",
+      "JavaScript",
+      "Vue",
+      "MariaDB",
+      "CakePHP",
+      "Tailwind CSS",
+      "Git",
+      "Docker",
+      "Linux"
+    ],
+    "interests": "Travel, cycling, cooking, vinyl records and golf"
+  }
+}

@@ -1,0 +1,94 @@
+'use client';
+
+import type { MouseEvent } from 'react';
+import type { SiteContent } from '@/content/schema';
+import { filled, isCareerStop } from '@/content/view';
+import { useFile, useMark } from './edit-context';
+
+interface Props {
+  content: SiteContent;
+  stop: number;
+  onResume(event: MouseEvent): void;
+}
+
+/** The white panel at a career stop. Every field is optional, and an empty one takes up no space. */
+export function CardView({ content, stop, onResume }: Props) {
+  const mark = useMark();
+  const file = useFile();
+  const { person, stops, ui } = content;
+  const place = stops[stop];
+  if (!place || !isCareerStop(place)) return null;
+  const { card } = place;
+  const field = `stops.${stop}.card`;
+  const stats = card.stats?.filter((s) => filled(s.value)) ?? [];
+  const links = card.links?.filter((l) => filled(l.label)) ?? [];
+  return (
+    <>
+      <h2 {...mark(`${field}.heading`)}>{card.heading}</h2>
+      {filled(card.organization) && (
+        <p className="organization" {...mark(`${field}.organization`)}>
+          {card.organization}
+        </p>
+      )}
+      {filled(card.dates) && (
+        <p className="when" {...mark(`${field}.dates`)}>
+          {card.dates}
+        </p>
+      )}
+      {stats.length > 0 && (
+        <dl className="stats">
+          {stats.map((s, i) => (
+            <div key={i}>
+              <dt {...mark(`${field}.stats.${i}.value`)}>{s.value}</dt>
+              <dd {...mark(`${field}.stats.${i}.label`)}>{s.label}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      {filled(card.body) && (
+        <p className="body" {...mark(`${field}.body`)}>
+          {card.body}
+        </p>
+      )}
+      {card.list && card.list.length > 0 && (
+        <ul className="list">
+          {card.list.map((row, i) => (
+            <li key={i}>
+              <b {...mark(`${field}.list.${i}.label`)}>{row.label}</b>
+              <span {...mark(`${field}.list.${i}.text`)}>{row.text}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {card.image?.src && (
+        // Uploads are already resized in the editor, so they need no image service.
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={file(card.image.src)} alt={card.image.alt} {...mark(`${field}.image`)} />
+      )}
+      {(links.length > 0 || card.contact) && (
+        <div className="actions">
+          {links.map((l, i) => (
+            <a key={i} className="btn" href={l.url} {...mark(`${field}.links.${i}.label`)}>
+              {l.label}
+            </a>
+          ))}
+          {card.contact && (
+            <>
+              <a className="btn go" href={`mailto:${person.email}`} {...mark('ui.emailMe')}>
+                {ui.emailMe}
+              </a>
+              <a className="btn dark" href="/resume" onClick={onResume} {...mark('ui.readResume')}>
+                {ui.readResume}
+              </a>
+            </>
+          )}
+        </div>
+      )}
+      {card.contact && (
+        <p className="body" {...mark('person.email')}>
+          {person.email}
+        </p>
+      )}
+    </>
+  );
+}

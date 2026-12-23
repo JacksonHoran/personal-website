@@ -1,0 +1,80 @@
+'use client';
+
+import { useEffect, useEffectEvent, useRef, useState, type RefObject } from 'react';
+import type { SiteContent } from '@/content/schema';
+import type { Paint, Ride } from '@/scene/ride';
+
+export type RideState = 'loading' | 'ready' | 'failed';
+
+interface Options {
+  canvas: RefObject<HTMLCanvasElement | null>;
+  content: SiteContent;
+  onPaint(paint: Paint): void;
+  onSign?(field: string): void;
+}
+
+const FONT_WAIT_MS = 2500;
+
+/** The signs are painted with the page's own fonts, so those have to arrive first. */
+async function loadFonts() {
+  const css = getComputedStyle(document.documentElement);
+  const fonts = {
+    display: css.getPropertyValue('--font-display'),
+    body: css.getPropertyValue('--font-body'),
+  };
+  const wanted = [`800 20px ${fonts.display}`, `600 20px ${fonts.body}`, `700 20px ${fonts.body}`];
+  const late = new Promise((resolve) => setTimeout(resolve, FONT_WAIT_MS));
+  await Promise.race([Promise.allSettled(wanted.map((f) => document.fonts.load(f))), late]);
+  return fonts;
+}
+
+/** Loads the 3D ride after the page is on screen, keeps its content current and cleans up after it. */
+export function useRide({ canvas, content, onPaint, onSign }: Options) {
+  const ride = useRef<Ride | null>(null);
+  const [state, setState] = useState<RideState>('loading');
+  const [stop, setStop] = useState<number | null>(null);
+  const [riding, setRiding] = useState(false);
+  const paint = useEffectEvent(onPaint);
+  const sign = useEffectEvent((field: string) => onSign?.(field));
+  const currentContent = useEffectEvent(() => content);
+
+  useEffect(() => {
+    const target = canvas.current;
+    if (!target) return;
+    const leaving = new AbortController();
+    const load = async () => {
+      const [{ Ride }, fonts] = await Promise.all([import('@/scene/ride'), loadFonts()]);
+      leaving.signal.throwIfAborted();
+      const created = await Ride.create({
+        canvas: target,
+        content: currentContent(),
+        fonts,
+        calm: matchMedia('(prefers-reduced-motion: reduce)').matches,
+        signal: leaving.signal,
+        onStop: setStop,
+        onAutoChange: setRiding,
+        onPaint: (p) => paint(p),
+        onSign: (field) => sign(field),
+      });
+      // The content may have changed while the scene was being built.
+      created.setContent(currentContent());
+      ride.current = created;
+      Object.assign(window, { __ride: created });
+      setState('ready');
+    };
+    load().catch((error: unknown) => {
+      if (leaving.signal.aborted) return;
+      console.warn('The 3D ride could not start.', error);
+      setState('failed');
+    });
+    return () => {
+      leaving.abort();
+      ride.current?.dispose();
+      ride.current = null;
+    };
+  }, [canvas]);
+
+  useEffect(() => ride.current?.setContent(content), [content]);
+
+  return { ride, state, stop, riding };
+}
