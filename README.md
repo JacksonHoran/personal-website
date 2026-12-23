@@ -55,14 +55,14 @@ You will collect seven values on the way. Keep them in a password manager. Never
 
 ### 1. Put the code on GitHub
 
-The code goes in a **private** repository on your account, with the finished version on the `main` branch.
+The code is in the **private** repository `JacksonHoran/personal-website`. Vercel publishes the `main` branch, so merge the pull request before you go on.
 
 ### 2. Create the Vercel project
 
 1. On Vercel, click **Add New**, then **Project**.
 2. Choose this repository and click **Import**. If you do not see it, let Vercel access it when it asks.
 3. Leave every setting as it is and click **Deploy**.
-4. When it finishes, copy the address, for example `https://your-project.vercel.app`. That is your `SITE_URL`.
+4. When it finishes, open the project page and copy the short address under **Domains**, for example `https://your-project.vercel.app`. That is your `SITE_URL`. Do not use a longer address with random letters in it. Those belong to a single deployment, and signing in does not work there.
 
 The site is now public. The editor stays locked until you finish the next steps.
 
@@ -102,7 +102,7 @@ In your Vercel project, open **Environment Variables** and add each line below. 
 | `AUTH_GITHUB_ID`       | The Client ID, from step 3                                                                           |
 | `AUTH_GITHUB_SECRET`   | The client secret, from step 3                                                                       |
 | `EDITOR_GITHUB_ID`     | Your GitHub account as a number. Open `https://api.github.com/users/YOUR-USERNAME` and copy the `id` |
-| `GITHUB_REPOSITORY`    | The repository as `owner/name`                                                                       |
+| `GITHUB_REPOSITORY`    | `JacksonHoran/personal-website`                                                                      |
 | `GITHUB_CONTENT_TOKEN` | The token, from step 4                                                                               |
 
 New values only count after a new deployment. Open **Deployments**, click the three dots next to the newest one, and choose **Redeploy**.
