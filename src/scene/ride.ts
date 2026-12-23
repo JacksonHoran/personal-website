@@ -207,6 +207,7 @@ export class Ride {
     this.start();
     this.position = this.along * GAP;
     this.goal = SPOTS[stop]! * GAP;
+    if (this.calm) this.position = this.goal;
     if (SPOTS[stop] === LAST) this.setAuto(false);
   }
 
@@ -298,7 +299,9 @@ export class Ride {
     if (this.distanceGoal) this.spin -= this.calm ? 0 : dt * 0.06;
     else this.spin = lerp(this.spin, Math.round(this.spin / TAU) * TAU, 1 - Math.exp(-dt * 2.6));
     this.distance = lerp(this.distance, this.distanceGoal, 1 - Math.exp(-dt * 2.1));
-    if (Math.abs(this.distance - this.distanceGoal) < 0.0004) this.distance = this.distanceGoal;
+    // Visitors who asked for less motion get a straight cut instead of a swoop.
+    if (this.calm || Math.abs(this.distance - this.distanceGoal) < 0.0004) this.distance = this.distanceGoal;
+    if (this.calm && !this.distanceGoal) this.spin = 0;
     world.rotation.z = (WEST * this.position) / R + this.spin;
     clouds.rotation.z = (WEST * this.position * 0.72) / R + this.spin + (this.calm ? 0 : t * 0.006);
     this.rider.update(this.velocity, dt, t, this.calm);

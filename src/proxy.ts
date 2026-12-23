@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
+import { githubStandIn } from './server/settings';
 
 /** Gives every page a content security policy. Only scripts carrying this request's nonce can run. */
 export function proxy(request: NextRequest) {
@@ -17,7 +18,7 @@ export function proxy(request: NextRequest) {
     `frame-src 'self'`,
     `object-src 'none'`,
     `base-uri 'self'`,
-    `form-action 'self' https://github.com`,
+    `form-action 'self' ${githubStandIn() ?? 'https://github.com'}`,
     `frame-ancestors ${framed ? "'self'" : "'none'"}`,
   ].join('; ');
 

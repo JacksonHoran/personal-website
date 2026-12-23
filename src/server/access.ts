@@ -1,5 +1,7 @@
 import 'server-only';
 import { headers } from 'next/headers';
+import { auth } from './auth';
+import { signInSettings } from './settings';
 
 export type Access = 'owner' | 'stranger' | 'signed-out' | 'not-set-up';
 
@@ -17,5 +19,9 @@ export async function isLocalEditing(): Promise<boolean> {
 /** Who is asking. Every editor page and every editor endpoint checks this on the server. */
 export async function editorAccess(): Promise<Access> {
   if (await isLocalEditing()) return 'owner';
-  return 'not-set-up';
+  const settings = signInSettings();
+  if (!settings) return 'not-set-up';
+  const session = await auth();
+  if (!session?.githubId) return 'signed-out';
+  return session.githubId === settings.ownerId ? 'owner' : 'stranger';
 }

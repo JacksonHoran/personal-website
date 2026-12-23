@@ -69,19 +69,40 @@ export function Preview() {
     };
   }, [applyView]);
 
-  const onSign = useCallback((field: string) => tell({ type: 'select', field }), []);
+  const pressed = useRef({ x: 0, y: 0, onSign: false });
+  const select = (field: string) => {
+    tell({ type: 'select', field });
+    // Autopilot would ride away from the stop being edited.
+    const stop = /^stops\.(\d+)\./.exec(field)?.[1];
+    if (stop) site.current?.go(Number(stop));
+  };
+  const onSign = useCallback((field: string) => {
+    pressed.current.onSign = true;
+    tell({ type: 'select', field });
+  }, []);
   const onClick = (e: MouseEvent) => {
     if (!(e.target instanceof Element)) return;
     // Links would leave the editor. Buttons only drive the ride, so they keep working.
     if (e.target.closest('a')) e.preventDefault();
-    const field = e.target.closest<HTMLElement>('[data-field]')?.dataset.field;
-    if (field) tell({ type: 'select', field });
+    let shownAt: Element | undefined = e.target;
+    if (e.target instanceof HTMLCanvasElement) {
+      // The banner is behind the 3D scene, so look through it. Drags and signs are not clicks on the banner.
+      const { x, y, onSign } = pressed.current;
+      if (onSign || Math.hypot(e.clientX - x, e.clientY - y) > 6) return;
+      shownAt = document.elementsFromPoint(e.clientX, e.clientY).find((el) => el.matches('.banner'));
+    }
+    const field = shownAt?.closest<HTMLElement>('[data-field]')?.dataset.field;
+    if (field) select(field);
   };
 
   if (!shown) return null;
   return (
     <EditContext value={{ files: shown.files }}>
-      <div className="editable" onClickCapture={onClick}>
+      <div
+        className="editable"
+        onPointerDownCapture={(e) => (pressed.current = { x: e.clientX, y: e.clientY, onSign: false })}
+        onClickCapture={onClick}
+      >
         <Site content={shown.content} onReady={onReady} onSign={onSign} />
       </div>
     </EditContext>

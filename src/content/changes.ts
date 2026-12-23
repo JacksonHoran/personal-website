@@ -54,7 +54,7 @@ const NAMES: Record<string, string> = {
   shareImage: 'share image',
   pdf: 'résumé PDF',
   url: 'link',
-  alt: 'image description',
+  alt: 'description',
 };
 const ONE_OF: Record<string, string> = {
   stats: 'stat',

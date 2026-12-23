@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { forbidden, unauthorized } from 'next/navigation';
 import { Editor } from '@/editor/Editor';
 import { editorAccess, isLocalEditing } from '@/server/access';
+import { signOut } from '@/server/auth';
 import { openStore } from '@/server/open-store';
 import { PlainError } from '@/server/plain-error';
 
@@ -24,5 +25,10 @@ export default async function EditPage() {
         <p>{published}</p>
       </main>
     );
-  return <Editor initial={published} local={await isLocalEditing()} />;
+  const local = await isLocalEditing();
+  const leave = async () => {
+    'use server';
+    await signOut({ redirectTo: '/edit' });
+  };
+  return <Editor initial={published} local={local} signOut={local ? undefined : leave} />;
 }
