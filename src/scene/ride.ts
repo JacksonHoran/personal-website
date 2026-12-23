@@ -1,0 +1,568 @@
+import * as THREE from 'three';
+import type { SiteContent } from '@/content/schema';
+import { STOP_IDS } from '@/content/stops';
+import { careerStops } from '@/content/view';
+import { buildLand } from './land';
+import { uPixel, uTime } from './materials';
+import { TAU, clamp, lerp, smooth, vec } from './math';
+import { buildPlaces } from './places';
+import { GAP, LAST, N, R, SPOTS, STRETCHES, WEST, stopAtStretch } from './planet';
+import { buildPlants } from './plants';
+import { QualityGovernor, type QualityStep } from './quality';
+import { Rider } from './rider';
+import type { Fonts } from './signs';
+import { Stage } from './stage';
+
+export interface Paint {
+  top: string;
+  bottom: string;
+  text: string;
+  /** How far along the timeline he is, from 0 to 1. */
+  progress: number;
+}
+
+export interface RideEvents {
+  /** The nearest stop changed. The number is a position in the list of stops. */
+  onStop(stop: number): void;
+  onAutoChange(riding: boolean): void;
+  /** The camera is heading out to the whole planet, or down to the road. */
+  onView(planet: boolean): void;
+  /** Called only when a color or the progress changed since the last frame. */
+  onPaint(paint: Paint): void;
+  /** A sign was clicked. The editor uses this to open its field. */
+  onSign?(field: string): void;
+}
+
+export interface RideOptions extends RideEvents {
+  canvas: HTMLCanvasElement;
+  content: SiteContent;
+  fonts: Fonts;
+  calm: boolean;
+  signal: AbortSignal;
+}
+
+const CRUISE = 1.8;
+const STROLL = 0.36;
+const FIELD_OF_VIEW = 30;
+const HALF_VIEW = Math.tan((FIELD_OF_VIEW * Math.PI) / 360);
+/** Three.js divides light by pi. The scene was lit before it did. */
+const LIGHT = Math.PI;
+
+const SLICE_MS = 5;
+
+/** Lets the browser handle clicks and draw before the next bit of work. */
+const breathe = () =>
+  'scheduler' in window && 'yield' in window.scheduler
+    ? window.scheduler.yield()
+    : new Promise<void>((resolve) => setTimeout(resolve));
+
+/** Runs a long job a few milliseconds at a time and lets the browser do its own work in between. */
+async function inSlices(job: Generator<void>, signal: AbortSignal) {
+  let start = performance.now();
+  while (!job.next().done) {
+    if (performance.now() - start < SLICE_MS) continue;
+    await breathe();
+    signal.throwIfAborted();
+    start = performance.now();
+  }
+}
+
+/** The ride: camera, autopilot, sky and input. It knows nothing about the page around it. */
+export class Ride {
+  private readonly renderer: THREE.WebGLRenderer;
+  private readonly scene = new THREE.Scene();
+  private readonly camera = new THREE.PerspectiveCamera(FIELD_OF_VIEW, 1, 3, 260);
+  private readonly sunlight = new THREE.DirectionalLight('#fff6e4', 0.72 * LIGHT);
+  private readonly sunDisc: THREE.Mesh;
+  private readonly rider = new Rider();
+  private readonly stage: Stage;
+  private readonly quality: QualityGovernor;
+  private readonly calm: boolean;
+  private readonly events: RideEvents;
+  private readonly canvas: HTMLCanvasElement;
+  private readonly cleanUp = new AbortController();
+  private readonly resizing: ResizeObserver;
+
+  private career: number[] = [];
+  private palette: { top: THREE.Color; bottom: THREE.Color; text: THREE.Color }[] = [];
+
+  /** Distance ridden along the road. It keeps counting past a full lap. */
+  private position = 0;
+  private velocity = 0;
+  private goal: number | null = null;
+  private auto = false;
+  private started = false;
+  private paused = false;
+  /** He just set off from the last stop, so arriving there must not stop him at once. */
+  private leaving = false;
+  private stop = -1;
+  /** 1 shows the whole planet, 0 is down on the road. */
+  private distance = 1;
+  private distanceGoal = 1;
+  private spin = -0.4;
+  private lean = 0;
+  private leanGoal = 0;
+  /** Seconds left before the autopilot takes over again after the visitor moved the scene. */
+  private handsOn = 0;
+  private drag: { x: number; moved: number; time: number } | null = null;
+
+  private width = 1;
+  private height = 1;
+  private frameRequest = 0;
+  private lastFrame = 0;
+  private painted = '';
+  private held = false;
+
+  /** Builds and draws the scene in short slices, so the page stays responsive while it loads. */
+  static async create(options: RideOptions) {
+    const { signal } = options;
+    await breathe();
+    const ride = new Ride(options);
+    const { renderer, scene, camera, stage } = ride;
+    try {
+      await breathe();
+      await inSlices(ride.build(), signal);
+      await renderer.compileAsync(scene, camera);
+      signal.throwIfAborted();
+      await inSlices(
+        stage.partByPart(() => renderer.render(scene, camera)),
+        signal,
+      );
+      ride.listen();
+      ride.resume();
+      return ride;
+    } catch (error) {
+      ride.dispose();
+      throw error;
+    }
+  }
+
+  private constructor({ canvas, content, fonts, calm, ...events }: RideOptions) {
+    this.canvas = canvas;
+    this.calm = calm;
+    this.events = events;
+    this.renderer = new THREE.WebGLRenderer({
+      canvas,
+      antialias: true,
+      alpha: true,
+      powerPreference: 'high-performance',
+    });
+    this.renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.stage = new Stage(content, fonts, calm);
+    this.sunDisc = new THREE.Mesh(
+      new THREE.CircleGeometry(1, 64),
+      new THREE.MeshBasicMaterial({
+        color: new THREE.Color('#ffffff').lerp(new THREE.Color('#fff0a8'), 0.35),
+      }),
+    );
+    this.quality = new QualityGovernor((step) => this.applyQuality(step));
+    this.resizing = new ResizeObserver(() => this.resize());
+    this.setContent(content);
+  }
+
+  private *build() {
+    const { sunlight, stage, scene } = this;
+    sunlight.position.set(-11, R + 17, 15);
+    sunlight.target.position.set(0, R - 2, -1);
+    sunlight.castShadow = true;
+    sunlight.shadow.mapSize.set(2048, 2048);
+    Object.assign(sunlight.shadow.camera, { left: -17, right: 17, top: 13, bottom: -11, near: 2, far: 60 });
+    sunlight.shadow.bias = -0.0005;
+    sunlight.shadow.normalBias = 0.045;
+    const skylight = new THREE.HemisphereLight('#ffffff', '#cfe3ff', 0.42 * LIGHT);
+    scene.add(
+      stage.world,
+      stage.clouds,
+      skylight,
+      sunlight,
+      sunlight.target,
+      this.sunDisc,
+      this.rider.object,
+    );
+    this.rider.object.traverse((o) => {
+      if (o instanceof THREE.Mesh) stage.picks.push({ object: o, hit: () => this.rider.jump() });
+    });
+    yield* buildLand(stage);
+    yield* buildPlaces(stage);
+    yield* buildPlants(stage);
+    this.resize();
+    this.pose(0, 0);
+  }
+
+  // --- what the page can ask for
+
+  /** Applies new words and colors without rebuilding anything. */
+  setContent(content: SiteContent) {
+    this.career = careerStops(content);
+    this.palette = STRETCHES.map((id) => {
+      const { sky } = content.stops[STOP_IDS.indexOf(id)]!;
+      return {
+        top: new THREE.Color(sky.top),
+        bottom: new THREE.Color(sky.bottom),
+        text: new THREE.Color(sky.text),
+      };
+    });
+    this.stage.setText(content);
+    this.painted = '';
+  }
+
+  /** Swoops down to the rider and sets off. */
+  start() {
+    this.setView(0);
+    if (this.started) return;
+    this.started = true;
+    this.setAuto(!this.calm);
+  }
+
+  showPlanet() {
+    this.setView(1);
+  }
+
+  /** Rides to a stop, forward or back. */
+  go(stop: number) {
+    this.start();
+    this.position = this.along * GAP;
+    this.goal = SPOTS[stop]! * GAP;
+    if (this.calm) this.position = this.goal;
+    if (SPOTS[stop] === LAST) this.setAuto(false);
+  }
+
+  /** Rides to the next or the previous career stop. */
+  goBy(direction: 1 | -1) {
+    if (!this.started || this.distanceGoal) return;
+    const from = this.goal === null ? this.along : this.goal / GAP;
+    const stops = direction > 0 ? this.career : [...this.career].reverse();
+    const to = stops.find((s) => (SPOTS[s]! - from) * direction > 0.1);
+    if (to !== undefined) this.go(to);
+  }
+
+  /** Switches the autopilot without touching anything else. */
+  setAuto(auto: boolean) {
+    if (auto === this.auto) return;
+    this.auto = auto;
+    this.events.onAutoChange(auto);
+  }
+
+  toggleAuto() {
+    if (this.auto) return this.setAuto(false);
+    this.goal = null;
+    if (Math.abs(this.along - LAST) < 0.2) this.position += 0.02;
+    this.leaving = true;
+    this.setAuto(true);
+  }
+
+  /** Holds the ride while something covers it, such as the résumé. */
+  setPaused(paused: boolean) {
+    this.paused = paused;
+  }
+
+  dispose() {
+    this.cleanUp.abort();
+    this.resizing.disconnect();
+    cancelAnimationFrame(this.frameRequest);
+    this.scene.traverse((o) => {
+      if (o instanceof THREE.InstancedMesh) o.dispose();
+      if (!(o instanceof THREE.Mesh)) return;
+      o.geometry.dispose();
+      const material = o.material as THREE.Material & { map?: THREE.Texture | null };
+      material.map?.dispose();
+      material.dispose();
+    });
+    this.sunlight.dispose();
+    this.renderer.dispose();
+    this.renderer.forceContextLoss();
+  }
+
+  // --- for tests and screenshots, which need the same picture every time
+
+  /** Stops the clock and stands the rider at one point of the road, counted in stretches. */
+  hold(stretch: number) {
+    this.held = true;
+    this.started = true;
+    this.position = stretch * GAP;
+    this.velocity = 0;
+    this.goal = null;
+    this.setView(0);
+    this.distance = 0;
+    this.spin = 0;
+    this.setAuto(false);
+  }
+
+  release() {
+    this.held = false;
+  }
+
+  get info() {
+    const { calls, triangles } = this.renderer.info.render;
+    return {
+      along: this.along,
+      velocity: this.velocity,
+      facing: this.rider.facing,
+      riding: this.auto,
+      calls,
+      triangles,
+      quality: this.quality.step,
+    };
+  }
+
+  // --- one frame
+
+  /** Moves the ride by dt seconds and draws it. */
+  step(dt: number, t: number) {
+    this.pose(dt, t);
+    this.renderer.render(this.scene, this.camera);
+  }
+
+  /** Puts everything where it belongs. t is the time on the clock, which drives everything that sways. */
+  private pose(dt: number, t: number) {
+    uTime.value = this.calm ? 0 : t;
+    this.move(dt);
+    const { world, clouds, ticks } = this.stage;
+    if (this.distanceGoal) this.spin -= this.calm ? 0 : dt * 0.06;
+    else this.spin = lerp(this.spin, Math.round(this.spin / TAU) * TAU, 1 - Math.exp(-dt * 2.6));
+    this.distance = lerp(this.distance, this.distanceGoal, 1 - Math.exp(-dt * 2.1));
+    // Visitors who asked for less motion get a straight cut instead of a swoop.
+    if (this.calm || Math.abs(this.distance - this.distanceGoal) < 0.0004) this.distance = this.distanceGoal;
+    if (this.calm && !this.distanceGoal) this.spin = 0;
+    world.rotation.z = (WEST * this.position) / R + this.spin;
+    clouds.rotation.z = (WEST * this.position * 0.72) / R + this.spin + (this.calm ? 0 : t * 0.006);
+    this.rider.update(this.velocity, dt, t, this.calm);
+    for (const tick of ticks) tick(dt, t);
+    this.stage.showNearSide(world.rotation.z, this.distance > 0.02);
+    this.canvas.dataset.facing = this.rider.facing;
+    if (this.started) this.announceStop();
+    this.paint();
+    this.aimCamera(dt);
+  }
+
+  /** Where he is, in stretches from 0 up to N. */
+  private get along() {
+    return (((this.position / GAP) % N) + N) % N;
+  }
+
+  private get nearestStop() {
+    return stopAtStretch(Math.round(this.along));
+  }
+
+  private setView(distance: 0 | 1) {
+    if (distance === this.distanceGoal) return;
+    this.distanceGoal = distance;
+    this.events.onView(distance === 1);
+  }
+
+  private move(dt: number) {
+    const along = this.along;
+    if (this.goal !== null) {
+      const left = this.goal - this.position;
+      const limit = 9 + Math.abs(left) * 0.35;
+      this.velocity = lerp(this.velocity, clamp(left * 1.5, -limit, limit), 1 - Math.exp(-dt * 5));
+      if (Math.abs(left) < 0.02) {
+        this.position = this.goal;
+        this.goal = null;
+        this.velocity = 0;
+      }
+    } else if (this.auto && this.started && !this.distanceGoal && !this.paused && this.handsOn <= 0) {
+      const stop = this.nearestStop;
+      const away = Math.abs(along - SPOTS[stop]!) * GAP;
+      const speed = this.career.includes(stop) ? lerp(STROLL, CRUISE, smooth(0.7, 3.2, away)) : CRUISE;
+      this.velocity = lerp(this.velocity, speed, 1 - Math.exp(-dt * 1.6));
+      const fromEnd = Math.abs(along - LAST) * GAP;
+      if (!this.leaving && fromEnd < 0.12) this.setAuto(false);
+      if (this.leaving && fromEnd > 0.6) this.leaving = false;
+    } else {
+      this.velocity *= Math.exp(-dt * (this.drag ? 6 : 1.9));
+    }
+    this.handsOn -= dt;
+    this.position += this.velocity * dt;
+  }
+
+  private announceStop() {
+    const stop = this.nearestStop;
+    if (stop === this.stop) return;
+    this.stop = stop;
+    this.events.onStop(stop);
+  }
+
+  /** How far the timeline is filled. Each gap between dots covers however much road lies between them. */
+  private get progress() {
+    const { career, along } = this;
+    if (career.length < 2 || along > LAST + 0.5) return 0;
+    for (let k = 0; k < career.length - 1; k++) {
+      const from = SPOTS[career[k]!]!;
+      const to = SPOTS[career[k + 1]!]!;
+      if (along <= to) return clamp((k + (along - from) / (to - from)) / (career.length - 1), 0, 1);
+    }
+    return 1;
+  }
+
+  private paint() {
+    const along = this.along;
+    const from = this.palette[Math.floor(along)]!;
+    const to = this.palette[(Math.floor(along) + 1) % N]!;
+    const blend = smooth(0.28, 0.72, along % 1);
+    const mix = (key: 'top' | 'bottom' | 'text') =>
+      `#${tint.copy(from[key]).lerp(to[key], blend).getHexString()}`;
+    const paint = {
+      top: mix('top'),
+      bottom: mix('bottom'),
+      text: mix('text'),
+      progress: Math.round(this.progress * 2000) / 2000,
+    };
+    const key = Object.values(paint).join();
+    if (key === this.painted) return;
+    this.painted = key;
+    this.events.onPaint(paint);
+  }
+
+  private aimCamera(dt: number) {
+    const { camera, width, height } = this;
+    this.lean = lerp(this.lean, this.leanGoal, 1 - Math.exp(-dt * 2.5));
+    const aspect = width / height;
+    const tall = aspect < 0.9;
+    const k = smooth(0, 1, this.distance);
+    // On a phone held sideways the card covers the right half, so the rider moves to the middle of the left half.
+    if (height <= 500 && aspect >= 1.25)
+      camera.setViewOffset(width, height, width * 0.24 * (1 - k), 0, width, height);
+    else if (camera.view?.enabled) camera.clearViewOffset();
+    const far = (R + 7.4) / HALF_VIEW / Math.min(1, aspect * 0.98);
+    camera.position.set(this.lean * 1.6, R + 6.6, tall ? 29 : 23.5).lerp(spare.set(0, 0, far), k);
+    camera.lookAt(spare.set(this.lean * 0.3, R + (tall ? -0.6 : 0.55), 0).lerp(origin, k));
+    uPixel.value = ((2 * HALF_VIEW) / height) * lerp(1.9, 1.2, k) * (height < 560 ? 0.85 : 1);
+    camera.updateMatrixWorld();
+    // The sun stays in the same corner of the picture wherever the camera goes.
+    spare.set(lerp(tall ? 0.6 : 0.74, 0.8, k), lerp(tall ? 0.42 : 0.3, 0.5, k), 0.5).unproject(camera);
+    const reach = lerp(70, 190, k);
+    this.sunDisc.position
+      .copy(camera.position)
+      .addScaledVector(spare.sub(camera.position).normalize(), reach);
+    this.sunDisc.quaternion.copy(camera.quaternion);
+    this.sunDisc.scale.setScalar(reach * 0.062 * clamp(aspect, 0.55, 1));
+  }
+
+  // --- size and quality
+
+  private resize() {
+    // If the styles fail to load, the canvas takes its size from this very code. The limit stops it growing.
+    this.width = Math.min(this.canvas.clientWidth, window.innerWidth) || 1;
+    this.height = Math.min(this.canvas.clientHeight, window.innerHeight) || 1;
+    this.camera.aspect = this.width / this.height;
+    this.camera.updateProjectionMatrix();
+    this.renderer.setPixelRatio(Math.min(this.quality.step.pixelRatio, window.devicePixelRatio || 1));
+    this.renderer.setSize(this.width, this.height, false);
+    // Resizing clears the canvas. Drawing again right away avoids a flash.
+    if (this.lastFrame) this.renderer.render(this.scene, this.camera);
+  }
+
+  private applyQuality({ shadowSize, outlines }: QualityStep) {
+    const { shadow } = this.sunlight;
+    if (shadow.mapSize.x !== shadowSize) {
+      shadow.mapSize.set(shadowSize, shadowSize);
+      shadow.map?.dispose();
+      shadow.map = null;
+    }
+    // Moving outlines to an empty layer hides them without touching the far-side skipping.
+    for (const o of this.stage.outlines) o.layers.set(outlines ? 0 : 31);
+    this.resize();
+  }
+
+  private readonly frame = (now: number) => {
+    this.frameRequest = requestAnimationFrame(this.frame);
+    const ms = this.lastFrame ? now - this.lastFrame : 16;
+    this.lastFrame = now;
+    if (this.held) return;
+    if (this.started) this.quality.frame(ms);
+    this.step(Math.min(0.05, ms / 1000), now / 1000);
+  };
+
+  private resume() {
+    cancelAnimationFrame(this.frameRequest);
+    this.lastFrame = 0;
+    if (!document.hidden) this.frameRequest = requestAnimationFrame(this.frame);
+  }
+
+  // --- hands on
+
+  private listen() {
+    const { canvas } = this;
+    const { signal } = this.cleanUp;
+    this.resizing.observe(canvas);
+    document.addEventListener('visibilitychange', () => this.resume(), { signal });
+    canvas.addEventListener('pointerdown', (e) => this.press(e), { signal });
+    canvas.addEventListener('pointermove', (e) => this.pull(e), { signal });
+    canvas.addEventListener('pointerup', (e) => this.letGo(e), { signal });
+    canvas.addEventListener('pointercancel', () => (this.drag = null), { signal });
+  }
+
+  /** Scrolling rides, in whichever direction the wheel or fingers move. */
+  scroll(amount: number) {
+    if (!this.started || this.distanceGoal) return false;
+    this.goal = null;
+    this.handsOn = 1.4;
+    this.velocity = clamp(this.velocity + amount * 0.011, -13, 13);
+    return true;
+  }
+
+  private aim(e: PointerEvent) {
+    const box = this.canvas.getBoundingClientRect();
+    pointer.set(((e.clientX - box.left) / box.width) * 2 - 1, 1 - ((e.clientY - box.top) / box.height) * 2);
+    if (e.pointerType === 'mouse' && !this.calm) this.leanGoal = pointer.x;
+  }
+
+  private press(e: PointerEvent) {
+    this.aim(e);
+    this.drag = { x: e.clientX, moved: 0, time: performance.now() };
+    this.canvas.setPointerCapture(e.pointerId);
+  }
+
+  private pull(e: PointerEvent) {
+    this.aim(e);
+    const { drag } = this;
+    if (!drag) return;
+    const dx = e.clientX - drag.x;
+    drag.x = e.clientX;
+    drag.moved += Math.abs(dx);
+    if (drag.moved < 6) return;
+    this.canvas.style.cursor = 'grabbing';
+    if (this.distanceGoal) {
+      this.spin -= dx * 0.006;
+      return;
+    }
+    const u = dx * ((2 * HALF_VIEW * 24) / this.height);
+    const now = performance.now();
+    this.goal = null;
+    this.position += u;
+    const speed = clamp(u / Math.max(0.008, (now - drag.time) / 1000), -14, 14);
+    this.velocity = lerp(this.velocity, speed, 0.3);
+    drag.time = now;
+    this.handsOn = 1.6;
+  }
+
+  private letGo(e: PointerEvent) {
+    const { drag } = this;
+    this.drag = null;
+    this.canvas.style.cursor = '';
+    if (!drag || drag.moved >= 6) return;
+    this.aim(e);
+    raycaster.setFromCamera(pointer, this.camera);
+    const { picks } = this.stage;
+    const [first] = raycaster.intersectObjects(
+      picks.map((p) => p.object),
+      false,
+    );
+    const pick = first && picks.find((p) => p.object === first.object);
+    if (!pick) return;
+    const field: unknown = pick.object.userData.field;
+    if (typeof field === 'string') this.events.onSign?.(field);
+    if (!this.distanceGoal) pick.hit();
+    else if (pick.stretch !== undefined) this.go(stopAtStretch(pick.stretch));
+  }
+}
+
+// Scratch objects, reused every frame.
+const tint = new THREE.Color();
+const spare = vec();
+const origin = vec();
+const pointer = new THREE.Vector2();
+const raycaster = new THREE.Raycaster();

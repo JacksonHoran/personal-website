@@ -1,0 +1,61 @@
+import type { SiteContent } from '@/content/schema';
+import type { HistoryEntry, StoredUpload } from '@/server/store';
+import type { Published } from './state';
+
+/** Every request the editor makes. Failures come back as sentences that can be shown as they are. */
+
+export class EditorError extends Error {
+  constructor(
+    message: string,
+    /** What is on the site now, when it changed somewhere else in the meantime. */
+    readonly current?: Published,
+  ) {
+    super(message);
+  }
+}
+
+async function call<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(`/api/edit/${path}`, init).catch(() => {
+    throw new EditorError('The site cannot be reached. Check your internet connection and try again.');
+  });
+  const body = (await response.json().catch(() => ({}))) as T & { error?: string; current?: Published };
+  if (response.ok) return body;
+  throw new EditorError(
+    body.error ?? 'Something went wrong on the site. Try again in a minute.',
+    body.current,
+  );
+}
+
+type Receipt = StoredUpload & { receipt: string };
+
+export const uploadFile = (path: string, file: Blob) =>
+  call<Receipt>(`uploads?path=${encodeURIComponent(path)}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/octet-stream' },
+    body: file,
+  });
+
+export const publish = (content: SiteContent, base: string, uploads: Receipt[]) =>
+  call<{ version: string }>('publish', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ content, base, uploads }),
+  });
+
+export const readHistory = () => call<HistoryEntry[]>('history');
+export const readOldVersion = (id: string) => call<Published>(`history/${id}`);
+
+const ASK_EVERY_MS = 4000;
+const GIVE_UP_AFTER_MS = 6 * 60 * 1000;
+
+/** Waits until visitors get this version. Returns false when that takes unusually long. */
+export async function waitUntilLive(version: string, signal: AbortSignal) {
+  const start = Date.now();
+  while (Date.now() - start < GIVE_UP_AFTER_MS && !signal.aborted) {
+    // The site may be out of reach for a moment while the new version takes over.
+    const live = await call<{ version: string }>('live').catch(() => null);
+    if (live?.version === version) return true;
+    await new Promise((resolve) => setTimeout(resolve, ASK_EVERY_MS));
+  }
+  return false;
+}

@@ -1,0 +1,225 @@
+'use client';
+
+import { useEffect, useRef, useState, type CSSProperties, type MouseEvent } from 'react';
+import type { SiteContent } from '@/content/schema';
+import { fillIn, filled, isCareerStop, stopLabel } from '@/content/view';
+import type { Paint } from '@/scene/ride';
+import { CardView } from './CardView';
+import { useMark } from './edit-context';
+import { ResumeBody } from './Resume';
+import { ResumeDialog } from './ResumeDialog';
+import { Timeline } from './Timeline';
+import { useRide } from './use-ride';
+import './site.css';
+
+/** What the editor's preview can ask the site to do. */
+export interface SiteHandle {
+  /** Rides to a stop and waits there. */
+  go(stop: number): void;
+  showPlanet(): void;
+  showResume(open: boolean): void;
+}
+
+interface Props {
+  content: SiteContent;
+  /** Called once the ride is running, or has failed to start. */
+  onReady?(site: SiteHandle): void;
+  onSign?(field: string): void;
+}
+
+/** The time a card takes to leave before the next one enters. It matches the CSS. */
+const SWAP_MS = 380;
+
+export function Site({ content, onReady, onSign }: Props) {
+  const mark = useMark();
+  const { person, ui, stops } = content;
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const sky = useRef<HTMLDivElement>(null);
+  const root = useRef<HTMLDivElement>(null);
+  const fill = useRef<HTMLDivElement>(null);
+  const play = useRef<HTMLButtonElement>(null);
+  const [resumeOpen, setResumeOpen] = useState(false);
+
+  // Sky and progress change on every frame of the ride, so they skip React.
+  const onPaint = ({ top, bottom, text, progress }: Paint) => {
+    if (sky.current) sky.current.style.background = `linear-gradient(${top}, ${bottom} 74%)`;
+    root.current?.style.setProperty('--ink', text);
+    if (fill.current) fill.current.style.width = `${progress * 100}%`;
+  };
+  const { ride, state, stop, riding, fromSpace } = useRide({ canvas, content, onPaint, onSign });
+  const shown = useDelayed(stop, SWAP_MS);
+
+  useEffect(() => {
+    if (state === 'loading') return;
+    onReady?.({
+      go(index) {
+        ride.current?.go(index);
+        ride.current?.setAuto(false);
+      },
+      showPlanet: () => ride.current?.showPlanet(),
+      showResume: setResumeOpen,
+    });
+  }, [state, ride, onReady]);
+  useEffect(() => ride.current?.setPaused(resumeOpen), [resumeOpen, ride]);
+
+  const start = () => {
+    ride.current?.start();
+    // The Start button is about to disappear. Keyboard focus moves to the control that replaces it.
+    requestAnimationFrame(() => play.current?.focus({ preventScroll: true }));
+  };
+  const showPlanet = () => ride.current?.showPlanet();
+  const openResume = (e: MouseEvent) => {
+    // A new tab or window still gets the résumé page.
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+    e.preventDefault();
+    setResumeOpen(true);
+  };
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.altKey || e.ctrlKey || e.metaKey || resumeOpen) return;
+      if (e.target instanceof HTMLElement && e.target.closest('input, textarea, select')) return;
+      // He rides to the left, so left is forward.
+      const direction = e.key === 'ArrowLeft' ? 1 : e.key === 'ArrowRight' ? -1 : null;
+      if (direction) ride.current?.goBy(direction);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [resumeOpen, ride]);
+
+  useEffect(() => {
+    const el = root.current;
+    // React listens for wheel events passively, and a passive listener cannot stop the page from moving.
+    const onWheel = (e: WheelEvent) => {
+      if (e.target instanceof Element && e.target.closest('dialog')) return;
+      if (ride.current?.scroll(e.deltaY + e.deltaX)) e.preventDefault();
+    };
+    el?.addEventListener('wheel', onWheel, { passive: false });
+    return () => el?.removeEventListener('wheel', onWheel);
+  }, [ride, state]);
+
+  const links = (
+    <>
+      <a className="btn dark" href="/resume" onClick={openResume} {...mark('ui.resume')}>
+        {ui.resume}
+      </a>
+      <a className="btn" href={person.linkedin} {...mark('ui.linkedin')}>
+        {ui.linkedin}
+      </a>
+      <a className="btn" href={`mailto:${person.email}`} {...mark('ui.email')}>
+        {ui.email}
+      </a>
+    </>
+  );
+
+  if (state === 'failed')
+    return (
+      <main className="no-3d">
+        <header className="site-header">{links}</header>
+        <div className="no-3d-intro">
+          <h1 {...mark('person.name')}>{person.name}</h1>
+          <p {...mark('person.tagline')}>{person.tagline}</p>
+        </div>
+        <div className="no-3d-resume">
+          <p className="note" {...mark('ui.no3d')}>
+            {ui.no3d}
+          </p>
+          <ResumeBody content={content} withName={false} />
+        </div>
+        <ResumeDialog content={content} open={resumeOpen} onClose={() => setResumeOpen(false)} />
+      </main>
+    );
+
+  // He has a stop as soon as he has set off once.
+  const started = stop !== null;
+  const here = shown === null ? undefined : stops[shown];
+  const arrived = shown === stop && !fromSpace;
+  const banner = here?.visible ? (here.banner ?? '') : '';
+  const card = here && isCareerStop(here);
+  const announcement =
+    arrived && here?.visible && filled(stopLabel(here)) ? fillIn(ui.nowAt, stopLabel(here)) : '';
+  const first = stops[0]!.sky;
+  return (
+    <main
+      ref={root}
+      className={`ride ${fromSpace ? 'from-space' : ''} ${state}`}
+      style={{ '--ink': first.text } as CSSProperties}
+    >
+      <div
+        ref={sky}
+        className="sky"
+        style={{ background: `linear-gradient(${first.top}, ${first.bottom} 74%)` }}
+      />
+      <p
+        className={`banner ${arrived && filled(banner) ? '' : 'out'}`}
+        style={{ '--letters': Math.max(1, banner.length) } as CSSProperties}
+        {...(shown === null ? {} : mark(`stops.${shown}.banner`))}
+      >
+        {banner}
+      </p>
+      <div className="ocean" />
+      <canvas
+        ref={canvas}
+        role="img"
+        aria-label={ui.sceneDescription}
+        data-stop={stop === null ? '' : stops[stop]!.id}
+      />
+
+      <section className={`intro ${fromSpace ? '' : 'off'}`}>
+        <h1 {...mark('person.name')}>{person.name}</h1>
+        <p {...mark('person.tagline')}>{person.tagline}</p>
+        <div className="actions">
+          <button
+            className="go start"
+            disabled={state === 'loading'}
+            onClick={start}
+            {...mark(state === 'loading' ? 'ui.loading' : started ? 'ui.keepRiding' : 'ui.start')}
+          >
+            {state === 'loading' ? ui.loading : started ? ui.keepRiding : ui.start}
+          </button>
+          <a className="btn" href="/resume" onClick={openResume} {...mark('ui.readResume')}>
+            {ui.readResume}
+          </a>
+        </div>
+      </section>
+
+      <header className="site-header">
+        <button className="who" onClick={showPlanet} {...mark('person.name')}>
+          {person.name}
+        </button>
+        {links}
+      </header>
+
+      <section className="controls" aria-label={ui.timelineLabel}>
+        <div className={`card ${arrived && card ? '' : 'out'}`}>
+          {shown !== null && <CardView content={content} stop={shown} onResume={openResume} />}
+        </div>
+        <Timeline
+          content={content}
+          stop={stop ?? -1}
+          riding={riding}
+          onGo={(index) => ride.current?.go(index)}
+          onMap={showPlanet}
+          onToggle={() => ride.current?.toggleAuto()}
+          fillRef={fill}
+          playRef={play}
+        />
+      </section>
+      <p className="sr-only" role="status">
+        {announcement}
+      </p>
+      <ResumeDialog content={content} open={resumeOpen} onClose={() => setResumeOpen(false)} />
+    </main>
+  );
+}
+
+/** Follows a value a moment later, so the old card can leave before the new one arrives. */
+function useDelayed<T>(value: T, ms: number) {
+  const [delayed, setDelayed] = useState(value);
+  useEffect(() => {
+    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const timer = setTimeout(() => setDelayed(value), calm ? 0 : ms);
+    return () => clearTimeout(timer);
+  }, [value, ms]);
+  return delayed;
+}
