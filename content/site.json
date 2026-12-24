@@ -9,7 +9,7 @@
     "github": "https://github.com/JacksonHoran"
   },
   "seo": {
-    "title": "Jackson Horan | Interactive résumé",
+    "title": "Jackson Horan | Interactive resume",
     "description": "Computer science student at Loyola University Chicago, graduating May 2027. Ride along through my work, projects and skills, or read my résumé."
   },
   "ui": {
@@ -207,7 +207,7 @@
       },
       "card": {
         "heading": "PennyGate",
-        "organization": "Open Source Projects",
+        "organization": "Creator and Maintainer",
         "dates": "Early Development",
         "body": "A provider-agnostic LLM gateway with hard budgets, rate limits, failover, and exact/semantic caching.",
         "links": [
@@ -299,7 +299,7 @@
   ],
   "signs": {
     "fenwayPark": "Fenway Park",
-    "fenwayVisitors": "Yankees",
+    "fenwayVisitors": "New York",
     "fenwayVisitorsScore": "000000000",
     "fenwayHome": "Boston",
     "fenwayHomeScore": "999999999",
@@ -309,10 +309,10 @@
     "roadSignNearMiles": "1083",
     "loyolaBanner": "Blers",
     "rockWall": "Halas",
-    "seasonBudget": "Season budget",
-    "pennygateScreen": "Pennygate",
+    "seasonBudget": "Leadership 101",
+    "pennygateScreen": "PennyGate",
     "internship": "HydraCor",
-    "departures": "Departures",
+    "departures": "O'Hare",
     "signpostTop": "What's next",
     "signpostMiddle": "Chicago",
     "signpostBottom": "Boston",
