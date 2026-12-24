@@ -1,4 +1,4 @@
-import { Kit, WHITE, person, plane, rb, tower } from '../kit';
+import { Kit, WHITE, lit, person, plane, rb, tower } from '../kit';
 import { fitFont } from '../signs';
 import type { Spot } from '../stage';
 
@@ -65,7 +65,7 @@ export function buildPennygate(spot: Spot) {
         for (const o of [-0.33, 0.33])
           d.add(rb(0.58, 0.38, 0.04, 0.02), '#22252e', [x + o, 0.88, 0.12], [0, -o * 0.5, 0])
             .rod([x + o, 0.6, 0.12], [x + o, 0.72, 0.12], 0.03, '#22252e')
-            .add(plane(0.5, 0.3), c, [x + o - (o > 0 ? 0.01 : -0.01), 0.88, 0.146], [0, -o * 0.5, 0]);
+            .add(plane(0.5, 0.3), lit(c), [x + o - (o > 0 ? 0.01 : -0.01), 0.88, 0.146], [0, -o * 0.5, 0]);
       };
     desk(-1.2, '#7fe0c9');
     desk(1.5, '#8fb4ff');

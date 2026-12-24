@@ -1,4 +1,4 @@
-import { Kit, WHITE, box, cone, cyl, lampPost, person, plane, rb, sph, tower } from '../kit';
+import { Kit, WHITE, box, cone, cyl, lampPost, lit, person, plane, rb, sph, tower } from '../kit';
 import { board } from '../signs';
 import type { Spot } from '../stage';
 
@@ -16,7 +16,11 @@ export function buildInternship(spot: Spot) {
     const wallC = ['#ffe3c2', '#cfeee6', '#d9defa'];
     for (let f = 0; f < 3; f++) {
       const y = f * FL + 0.1;
-      k.add(box(Wd, FL - 0.1, 0.02), wallC[f], [0, y + FL / 2, -Dp / 2 + 0.08])
+      k.add(box(Wd, FL - 0.1, 0.02), lit(wallC[f]!, ['#e9bd84', '#b9c9a6', '#c3b9c4'][f]), [
+        0,
+        y + FL / 2,
+        -Dp / 2 + 0.08,
+      ])
         .add(rb(Wd + 0.2, 0.12, Dp + 0.1, 0.04), '#f7f9fc', [0, y, 0])
         .add(plane(Wd, Dp), ['#d9a56c', '#b8c4d9', '#d9a56c'][f]!, [0, y + 0.064, 0], [-Math.PI / 2, 0, 0]);
     }
@@ -28,7 +32,7 @@ export function buildInternship(spot: Spot) {
         .add(rb(0.05, 0.4, 0.34, 0.02), '#8a93a5', [x - 0.33, y + 0.2, 0.12])
         .add(rb(0.05, 0.4, 0.34, 0.02), '#8a93a5', [x + 0.33, y + 0.2, 0.12])
         .add(rb(0.42, 0.28, 0.03, 0.02), '#2c3a55', [x, y + 0.62, 0.02])
-        .add(plane(0.36, 0.22), s ? '#7fe0c9' : '#ffd23f', [x, y + 0.62, 0.04])
+        .add(plane(0.36, 0.22), lit(s ? '#7fe0c9' : '#ffd23f'), [x, y + 0.62, 0.04])
         .add(cyl(0.03, 0.03, 0.1, 8), '#8a93a5', [x, y + 0.46, 0.02]);
     };
     const Y = (f: number) => f * FL + 0.16;
@@ -83,7 +87,7 @@ export function buildInternship(spot: Spot) {
       for (const x of [-1, 1])
         k.rod([x, f * FL + FL + 0.04, 0.1], [x, f * FL + 1.12, 0.1], 0.01, '#5a5f7d', 5).add(
           cone(0.13, 0.11),
-          '#ffd23f',
+          lit('#ffd23f', '#ffe79a'),
           [x, f * FL + 1.1, 0.1],
         );
     for (const x of [-1.5, -0.9]) k.add(sph(0.28), '#5cc05a', [x, FL * 3 + 0.4, -0.2]);

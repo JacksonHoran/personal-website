@@ -44,6 +44,7 @@ export const UI_LABELS = {
   play: 'Ride button',
   pause: 'Pause button',
   close: 'Close button',
+  night: 'Night button, for screen readers',
   downloadPdf: 'Download PDF button',
   backToRide: 'Link from the résumé page to the ride',
   educationHeading: 'Résumé heading, education',
@@ -99,7 +100,7 @@ const imagePath = z.string().regex(IMAGE_PATH, 'Choose an uploaded image');
 const color = z.string().regex(HEX, 'Use a color like #ffd05c');
 const daylight = color.refine(
   (hex) => !HEX.test(hex) || luminance(hex) >= DAYLIGHT_LUMINANCE,
-  'This sky is too dark. The ride always happens in daylight',
+  'This sky is too dark for the daylight ride. The night sky makes itself from this color',
 );
 
 const card = z.strictObject({
@@ -143,9 +144,16 @@ const entry = z.strictObject({
 });
 const entries = z.array(entry).max(20, 'A section fits twenty entries');
 
-const labels = <K extends string>(names: Record<K, string>, field: z.ZodType<string>) =>
+const labels = <K extends string>(
+  names: Record<K, string>,
+  field: z.ZodType<string>,
+  /** Words for labels that older versions of the content do not have, so those can still be opened. */
+  added: Partial<Record<K, string>> = {},
+) =>
   z.strictObject(
-    Object.fromEntries(Object.keys(names).map((k) => [k, field])) as Record<K, z.ZodType<string>>,
+    Object.fromEntries(
+      (Object.keys(names) as K[]).map((k) => [k, k in added ? field.default(added[k]!) : field]),
+    ) as Record<K, z.ZodType<string>>,
   );
 
 export const siteSchema = z.strictObject({
@@ -163,7 +171,7 @@ export const siteSchema = z.strictObject({
     description: needed(200),
     shareImage: imagePath.optional(),
   }),
-  ui: labels(UI_LABELS, needed(200)),
+  ui: labels(UI_LABELS, needed(200), { night: 'Night mode' }),
   stops: z
     .array(stop)
     .refine(

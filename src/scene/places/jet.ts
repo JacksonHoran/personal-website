@@ -1,4 +1,4 @@
-import { Kit, WHITE, cap, extrude, rb, sph } from '../kit';
+import { Kit, WHITE, cap, extrude, lit, rb, sph } from '../kit';
 
 /** A small airliner, about two and a half units long. */
 export const jet = () => {
@@ -28,7 +28,7 @@ export const jet = () => {
       const x = 0.66 - i * 0.19;
       k.add(
         sph(0.045, 10, 8),
-        '#2c3a55',
+        lit('#2c3a55', '#ffe3a1'),
         [x, 0.13, z * 0.375 * Math.sqrt(1 - (x / 1.24) ** 2)],
         [0, 0, 0],
         [1, 1.2, 0.5],

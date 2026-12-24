@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Kit, WHITE, cap, cyl, dome, extrude, rb, sph, tor } from '../kit';
+import { Kit, WHITE, cap, cyl, dome, extrude, lit, rb, sph, tor } from '../kit';
 import { TAU } from '../math';
 import { fitFont } from '../signs';
 import type { Spot } from '../stage';
@@ -31,7 +31,7 @@ export function buildFarmland(spot: Spot) {
       .rod([-0.33, 0.1, 0.88], [0.33, 0.86, 0.88], 0.025, WHITE)
       .rod([0.33, 0.1, 0.88], [-0.33, 0.86, 0.88], 0.025, WHITE)
       .add(cyl(0.17, 0.17, 0.06, 20), WHITE, [0, 1.65, 0.8], [Math.PI / 2, 0, 0])
-      .add(cyl(0.12, 0.12, 0.07, 20), '#5a2a22', [0, 1.65, 0.81], [Math.PI / 2, 0, 0]);
+      .add(cyl(0.12, 0.12, 0.07, 20), lit('#5a2a22', '#ffd27a'), [0, 1.65, 0.81], [Math.PI / 2, 0, 0]);
     for (const s of [-1, 1])
       k.add(rb(0.92, 0.08, 1.85, 0.03), '#6d7590', [s * 0.92, 1.68, 0], [0, 0, -s * 1.12]).add(
         rb(0.98, 0.08, 1.85, 0.03),

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Kit, WHITE, cone, rb } from '../kit';
+import { Kit, WHITE, cone, lit, rb } from '../kit';
 import { fitFont } from '../signs';
 import type { Spot } from '../stage';
 
@@ -22,7 +22,7 @@ export function buildBillboards(spot: Spot) {
     for (const x of [-0.8, 0, 0.8])
       k.rod([x, y - 0.33, 0.4], [x, y - 0.15, 0.55], 0.02, '#5a5f7d').add(
         cone(0.08, 0.12),
-        '#fff3cf',
+        lit('#fff3cf', '#ffefb0'),
         [x, y - 0.11, 0.53],
         [0.7, 0, 0],
       );

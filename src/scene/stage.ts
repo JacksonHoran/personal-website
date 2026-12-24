@@ -68,6 +68,12 @@ export class Stage {
     for (const s of this.signs) s.update(text);
   }
 
+  /** Signs have lamps of their own, so they stay easy to read. They only get a little softer. */
+  setNight(night: number) {
+    for (const s of this.signs)
+      s.mesh.material.color.setRGB(1 - night * 0.2, 1 - night * 0.19, 1 - night * 0.12);
+  }
+
   addChunk(angle: number, horizon: number, ...objects: THREE.Object3D[]) {
     this.chunks.push({ angle, horizon, objects });
   }

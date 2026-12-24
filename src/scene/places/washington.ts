@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Kit, WHITE, box, cyl, disc, dome, extrude, lathe, rb, sph } from '../kit';
+import { Kit, WHITE, box, cyl, disc, dome, extrude, lathe, lit, rb, sph } from '../kit';
 import { TAU, clamp, lerp, smooth, vec } from '../math';
 import type { Spot } from '../stage';
 
@@ -108,7 +108,7 @@ export function* buildWashington(spot: Spot) {
       .add(rb(0.47, 0.08, 0.8, 0.03), WHITE, [0, 0.49, -0.06])
       .add(cyl(0.12, 0.12, 0.4, 14), '#2c3a55', [0, 0.2, 0.5], [Math.PI / 2, 0, 0])
       .add(cyl(0.05, 0.07, 0.22, 10), '#2c3a55', [0, 0.38, 0.58]);
-    for (const z of [-0.2, 0.08]) t.add(box(0.44, 0.15, 0.17), '#bfe9f5', [0, 0.3, z]);
+    for (const z of [-0.2, 0.08]) t.add(box(0.44, 0.15, 0.17), lit('#bfe9f5', '#ffdf98'), [0, 0.3, z]);
     const train = t.mesh(),
       look = new THREE.Object3D();
     g.add(train);
@@ -131,7 +131,7 @@ export function* buildWashington(spot: Spot) {
         ],
         1.5,
       ),
-      '#ffb52e',
+      lit('#ffb52e', '#e0962f'),
       [0, 0, 0],
       [0, 0.5, 0],
     ).add(
@@ -180,7 +180,7 @@ export function* buildWashington(spot: Spot) {
       '#3a4157',
       [0, 0.5, 0],
     )
-      .add(disc(0.19), '#ff9a3d', [0, 0.72, 0], [-Math.PI / 2, 0, 0])
+      .add(disc(0.19), lit('#ff9a3d'), [0, 0.72, 0], [-Math.PI / 2, 0, 0])
       .rod([0, 0.76, 0], [0, 1.1, 0], 0.01, '#3a4157');
     const fg = f.mesh(),
       fl = [0, 1, 2].map((i) => {
@@ -195,7 +195,7 @@ export function* buildWashington(spot: Spot) {
               ],
               14,
             ),
-            ['#ff7a2a', '#ffa62e', '#ffe15a'][i]!,
+            lit(['#ff7a2a', '#ffa62e', '#ffe15a'][i]!),
             [(i - 1) * 0.07, 0.06, i * 0.05],
           )
           .mesh(false);

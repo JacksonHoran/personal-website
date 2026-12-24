@@ -1,9 +1,20 @@
+/* Colors only the editor needs */
+:root {
+  --danger: light-dark(#a5281e, #ff9184);
+  --focus: light-dark(#1d6fe0, #6ea8ff);
+  --field-line: light-dark(#929db3, #66769a);
+  --off: light-dark(#7a869c, #8491ad);
+  --good: light-dark(#1b7a4b, #6fd6a0);
+  --added: light-dark(#e4f4ea, #17402f);
+  --removed: light-dark(#fbe9e7, #4a2430);
+}
+
 .editor {
   position: fixed;
   inset: 0;
   display: grid;
   grid-template-columns: 468px minmax(0, 1fr);
-  color: var(--navy);
+  color: var(--text);
   font-size: 15px;
 }
 .editor.collapsed {
@@ -29,11 +40,11 @@
   font-size: 14px;
 }
 .editor button:hover:not(:disabled) {
-  background: var(--navy);
-  color: #fff;
+  background: var(--text);
+  color: var(--paper);
 }
 .editor button:disabled {
-  color: #7a869c;
+  color: var(--off);
   cursor: default;
 }
 .editor .go {
@@ -47,22 +58,22 @@
   min-height: 30px;
   padding: 0 4px;
   background: none;
-  color: #1d469f;
+  color: var(--link);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
 .editor .plain:hover:not(:disabled) {
   background: none;
-  color: var(--navy);
+  color: var(--text);
 }
 .editor .plain:disabled {
   text-decoration: none;
 }
 .editor .danger {
-  color: #a5281e;
+  color: var(--danger);
 }
 .editor :focus-visible {
-  outline: 3px solid #1d6fe0;
+  outline: 3px solid var(--focus);
   outline-offset: 1px;
 }
 
@@ -73,7 +84,7 @@
     'sections form' minmax(0, 1fr)
     'publish publish' auto / 112px minmax(0, 1fr);
   min-height: 0;
-  background: #fff;
+  background: var(--paper);
 }
 .toolbar {
   grid-area: toolbar;
@@ -84,8 +95,8 @@
   border-bottom: 1px solid var(--line);
 }
 .toolbar [aria-pressed='true'] {
-  background: var(--navy);
-  color: #fff;
+  background: var(--text);
+  color: var(--paper);
 }
 .toolbar form:last-child {
   margin-left: auto;
@@ -110,7 +121,7 @@
 .editor .sections button:hover,
 .editor .sections [aria-current] {
   background: var(--mist);
-  color: var(--navy);
+  color: var(--text);
 }
 .editor .sections [aria-current] {
   font-weight: 700;
@@ -139,7 +150,7 @@
   line-height: 1.3;
 }
 .publish-bar .dirty {
-  color: #a5281e;
+  color: var(--danger);
 }
 .editor .publish-bar .go {
   min-height: 44px;
@@ -165,9 +176,9 @@
   width: 100%;
   min-height: 38px;
   padding: 8px 10px;
-  border: 1px solid #929db3;
+  border: 1px solid var(--field-line);
   border-radius: 8px;
-  background: #fff;
+  background: var(--paper);
   color: inherit;
   font: 400 15px/1.4 var(--body);
 }
@@ -177,7 +188,7 @@
   field-sizing: content;
 }
 .editor [aria-invalid] {
-  border-color: #a5281e !important;
+  border-color: var(--danger) !important;
 }
 .hint {
   color: var(--grey);
@@ -185,7 +196,7 @@
   line-height: 1.4;
 }
 .problem {
-  color: #a5281e;
+  color: var(--danger);
   font-size: 13px;
   font-weight: 600;
   line-height: 1.4;
@@ -194,8 +205,8 @@
   margin: 8px 0;
   padding: 10px 12px;
   border-radius: 8px;
-  background: #fff0c9;
-  color: #5c3a00;
+  background: light-dark(#fff0c9, #46371a);
+  color: light-dark(#5c3a00, #ffdf9c);
   font-size: 14px;
   line-height: 1.4;
 }
@@ -204,7 +215,7 @@
 }
 .group h3 {
   padding-bottom: 5px;
-  border-bottom: 2px solid var(--navy);
+  border-bottom: 2px solid var(--text);
   font-size: 17px;
 }
 .group > .hint {
@@ -224,9 +235,9 @@
   width: 100%;
   height: 38px;
   padding: 2px;
-  border: 1px solid #929db3;
+  border: 1px solid var(--field-line);
   border-radius: 8px;
-  background: #fff;
+  background: var(--paper);
   cursor: pointer;
 }
 .file img {
@@ -282,7 +293,7 @@
   margin: 0;
   appearance: none;
   border-radius: 12px;
-  background: #7f8ba3;
+  background: light-dark(#7f8ba3, #66769a);
   cursor: pointer;
   transition: background 0.15s;
 }
@@ -330,8 +341,8 @@
   font-size: 15px;
 }
 .editor .styles [aria-pressed='true'] {
-  background: var(--navy);
-  color: #fff;
+  background: var(--text);
+  color: var(--paper);
 }
 
 .export {
@@ -348,8 +359,8 @@
 @keyframes found {
   0%,
   45% {
-    background: #ffe9a8;
-    box-shadow: 0 0 0 6px #ffe9a8;
+    background: light-dark(#ffe9a8, #57481f);
+    box-shadow: 0 0 0 6px light-dark(#ffe9a8, #57481f);
   }
 }
 
@@ -368,7 +379,7 @@
   gap: 4px;
   padding: 8px 0;
   border-bottom: 1px solid var(--line);
-  background: #fff;
+  background: var(--paper);
 }
 .row.dragging {
   z-index: 1;
@@ -449,7 +460,7 @@
 }
 .editor .stop-list button:hover {
   background: var(--mist);
-  color: var(--navy);
+  color: var(--text);
 }
 .stop-list small {
   overflow: hidden;
@@ -476,7 +487,7 @@
 .stage {
   display: grid;
   min-height: 0;
-  background: #dfe4ee;
+  background: light-dark(#dfe4ee, #0b1120);
 }
 .stage iframe {
   width: 100%;
@@ -491,7 +502,7 @@
   width: 390px;
   height: min(780px, calc(100vh - 32px));
   border-radius: 22px;
-  box-shadow: 0 0 0 9px var(--navy);
+  box-shadow: 0 0 0 9px var(--text);
 }
 
 /* Dialogs */
@@ -502,7 +513,8 @@
   overflow: hidden;
   border: 0;
   border-radius: 14px;
-  color: var(--navy);
+  background: var(--paper);
+  color: var(--text);
 }
 .editor-dialog.wide {
   width: min(720px, calc(100vw - 32px));
@@ -564,10 +576,10 @@
   overflow-wrap: anywhere;
 }
 .changes del {
-  background: #fbe9e7;
+  background: var(--removed);
 }
 .changes ins {
-  background: #e4f4ea;
+  background: var(--added);
 }
 .versions fieldset {
   display: grid;
@@ -591,8 +603,8 @@
   cursor: pointer;
 }
 .versions label:has(:checked) {
-  background: #e4f4ea;
-  box-shadow: inset 0 0 0 2px #1b7a4b;
+  background: var(--added);
+  box-shadow: inset 0 0 0 2px var(--good);
 }
 .versions small {
   display: block;
@@ -617,11 +629,11 @@
   color: var(--grey);
 }
 .steps .now {
-  color: var(--navy);
+  color: var(--text);
   font-weight: 700;
 }
 .steps .done {
-  color: #1b7a4b;
+  color: var(--good);
 }
 
 /* Inside the preview, everything that can be edited says so */
@@ -629,7 +641,7 @@
   cursor: pointer;
 }
 .editable [data-field]:hover {
-  outline: 2px dashed #1d6fe0;
+  outline: 2px dashed var(--focus);
   outline-offset: 3px;
 }
 .editable .banner {

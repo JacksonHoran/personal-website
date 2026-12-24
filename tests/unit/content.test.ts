@@ -1,7 +1,14 @@
 import { describe, expect, test } from 'vitest';
 import site from '@content/site.json';
 import { fieldLabel, findChanges, valueText } from '@/content/changes';
-import { LARGE_TEXT_CONTRAST, contrast, skyContrast } from '@/content/color';
+import {
+  DAYLIGHT_LUMINANCE,
+  LARGE_TEXT_CONTRAST,
+  contrast,
+  luminance,
+  nightSky,
+  skyContrast,
+} from '@/content/color';
 import { getAt, setAt } from '@/content/paths';
 import { siteSchema, type SiteContent } from '@/content/schema';
 import { STOP_IDS } from '@/content/stops';
@@ -27,6 +34,32 @@ describe('the published content', () => {
   });
   test('has readable banners on every sky', () => {
     for (const { sky } of content.stops) expect(skyContrast(sky)).toBeGreaterThanOrEqual(LARGE_TEXT_CONTRAST);
+  });
+});
+
+describe('the night sky', () => {
+  test('is dark with readable words, whatever the color by day', () => {
+    const steps = ['00', '40', '80', 'c0', 'ff'];
+    const colors = steps.flatMap((r) => steps.flatMap((g) => steps.map((b) => `#${r}${g}${b}`)));
+    const allowed = colors.filter((color) => luminance(color) >= DAYLIGHT_LUMINANCE);
+    expect(allowed.length).toBeGreaterThan(20);
+    for (const top of allowed) {
+      const night = nightSky({ top });
+      expect(luminance(night.bottom), top).toBeLessThan(0.12);
+      expect(skyContrast(night), top).toBeGreaterThanOrEqual(LARGE_TEXT_CONTRAST);
+    }
+  });
+});
+
+describe('older versions of the content', () => {
+  test('open even though they have no words for the night button', () => {
+    const { night, ...ui } = site.ui;
+    expect(siteSchema.parse({ ...site, ui }).ui.night).toBe(night);
+  });
+  test('but every other label is still needed', () => {
+    const ui: Partial<typeof site.ui> = { ...site.ui };
+    delete ui.close;
+    expect(siteSchema.safeParse({ ...site, ui }).success).toBe(false);
   });
 });
 

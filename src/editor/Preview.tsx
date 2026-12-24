@@ -42,7 +42,7 @@ export function Preview() {
       } else if (message.type === 'highlight')
         outline.replaceSync(
           message.field
-            ? `[data-field="${CSS.escape(message.field)}"] { outline: 3px solid #1d6fe0; outline-offset: 3px; }`
+            ? `[data-field="${CSS.escape(message.field)}"] { outline: 3px solid var(--focus); outline-offset: 3px; }`
             : '',
         );
     };

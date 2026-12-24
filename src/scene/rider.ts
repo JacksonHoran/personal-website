@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Kit, WHITE, along, cap, cyl, rb, sph, tor, type Triple } from './kit';
+import { Kit, WHITE, along, cap, cyl, light, lit, rb, sph, tor, type Triple } from './kit';
 import { TAU, clamp, lerp } from './math';
 import { R } from './planet';
 
@@ -32,6 +32,7 @@ interface Leg {
 export class Rider {
   readonly object = new THREE.Group();
   private readonly body = new THREE.Group();
+  private readonly headlight = headlight();
   private readonly head: THREE.Group;
   private readonly wheels: THREE.Group[];
   private readonly legs: Leg[];
@@ -66,6 +67,7 @@ export class Rider {
         z * 0.85,
       ),
     }));
+    this.object.add(this.headlight);
     this.object.scale.setScalar(SIZE);
     this.object.position.set(0, HEIGHT, 0.3);
     this.object.rotation.y = this.heading;
@@ -90,6 +92,8 @@ export class Rider {
     this.object.rotation.y = lerp(this.object.rotation.y, this.heading, ease);
     this.object.rotation.z = Math.sin(this.hop * TAU) * 0.22;
     this.object.position.y = HEIGHT + Math.sin(this.hop * Math.PI) * 1.1;
+    // The light on the road cannot jump with him.
+    this.headlight.visible = this.hop === 0;
     this.pedal(Math.abs(speed) * dt);
   }
 
@@ -129,6 +133,34 @@ function span(limb: THREE.Object3D, from: Flat, to: Flat, z: number) {
   limb.rotation.z = Math.atan2(to[1] - from[1], to[0] - from[0]) + Math.PI / 2;
 }
 
+/** After dark, a lamp on the handlebar lights the road ahead. */
+function headlight() {
+  const group = new THREE.Group();
+  // The road curves away, so the light on it has to curve too.
+  const road = (x: number) => (Math.sqrt(R ** 2 - (x * SIZE) ** 2) - R) / SIZE + 0.02;
+  for (const [length, width, strength] of [
+    [1.35, 0.5, 0.2],
+    [0.95, 0.32, 0.26],
+  ] as const) {
+    const pool = new THREE.RingGeometry(0.001, 1, 40, 10);
+    const p = pool.attributes.position as THREE.BufferAttribute;
+    for (let i = 0; i < p.count; i++) {
+      const x = 2.15 + p.getX(i) * length;
+      p.setXYZ(i, x, road(x), p.getY(i) * width);
+    }
+    group.add(light(pool, '#ffe7a0', strength, () => 1));
+  }
+  const ray = new THREE.BufferGeometry();
+  const far = 3.3;
+  ray.setAttribute(
+    'position',
+    new THREE.Float32BufferAttribute([0.4, 1, 0.06, 0.95, road(0.95), 0.06, far, road(far), 0.06], 3),
+  );
+  ray.setAttribute('uv', new THREE.Float32BufferAttribute([0, 1, 0, 0.35, 0, 0], 2));
+  group.add(light(ray, '#ffe7a0', 0.34, ([, toLamp]) => toLamp));
+  return group;
+}
+
 function wheel() {
   const k = new Kit()
     .add(tor(0.31, 0.034), BLACK)
@@ -160,7 +192,7 @@ function frame() {
     .add(rb(0.27, 0.06, 0.13, 0.03), BLACK, [-0.28, 0.96, 0])
     .add(tor(0.1, 0.012), '#8a93a5', [...CRANK, 0.06])
     .add(cyl(0.035, 0.035, 0.16, 10), WHITE, [0.12, 0.5, 0], [0, 0, 0.78])
-    .add(sph(0.035, 10, 8), YELLOW, [0.38, 1, 0.06]);
+    .add(sph(0.035, 10, 8), lit(YELLOW, '#fff3bd'), [0.38, 1, 0.06]);
 }
 
 /** Jersey, backpack, shorts and collar. */

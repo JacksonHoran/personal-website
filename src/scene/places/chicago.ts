@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Kit, WHITE, box, cone, cyl, extrude, plane, rb, sph, tor, tower } from '../kit';
+import { Kit, WHITE, box, cone, cyl, extrude, lit, plane, rb, sph, tor, tower, windowPaint } from '../kit';
 import { TAU, lerp } from '../math';
 import { R, place } from '../planet';
 import type { Spot } from '../stage';
@@ -22,7 +22,7 @@ export function* buildChicago(spot: Spot) {
       tower(k, -0.12, 0, 1.2, 1.45, 5.3, c, g, 4, 18);
       tower(k, -0.2, -0.05, 0.66, 1.3, 6.5, c, g, 3, 22);
       for (const x of [-0.36, -0.04])
-        k.rod([x, 6.5, 0], [x, 7.6, 0], 0.035, WHITE).add(sph(0.045), '#ff5a4a', [x, 7.62, 0]);
+        k.rod([x, 6.5, 0], [x, 7.6, 0], 0.035, WHITE).add(sph(0.045), lit('#ff5a4a'), [x, 7.62, 0]);
       for (const y of [3.55, 5.15, 6.35])
         k.add(rb(y > 6 ? 0.7 : y > 4 ? 1.24 : 1.8, 0.1, 1.64, 0.02), '#2b3250', [
           y > 6 ? -0.2 : y > 4 ? -0.12 : 0,
@@ -47,11 +47,16 @@ export function* buildChicago(spot: Spot) {
       for (let j = 0; j < 20; j++) {
         const y = 0.3 + j * 0.25;
         for (let i = 0; i < 5; i++)
-          k.add(plane(X(y) * 0.22, 0.1), '#a9c3e8', [(i - 2) * X(y) * 0.37, y, Z(y) + 0.012], [-0.052, 0, 0]);
+          k.add(
+            plane(X(y) * 0.22, 0.1),
+            windowPaint('#a9c3e8', i, j, 0.5),
+            [(i - 2) * X(y) * 0.37, y, Z(y) + 0.012],
+            [-0.052, 0, 0],
+          );
       }
-      k.add(rb(0.84, 0.12, 0.7, 0.03), '#fff3d6', [0, 5.42, 0]);
+      k.add(rb(0.84, 0.12, 0.7, 0.03), lit('#fff3d6'), [0, 5.42, 0]);
       for (const x of [-0.2, 0.2])
-        k.rod([x, 5.4, 0], [x, 6.7, 0], 0.03, WHITE).add(sph(0.045), '#ff5a4a', [x, 6.72, 0]);
+        k.rod([x, 5.4, 0], [x, 6.7, 0], 0.03, WHITE).add(sph(0.045), lit('#ff5a4a'), [x, 6.72, 0]);
     });
     yield;
     for (const [du, v, h] of [
@@ -73,7 +78,11 @@ export function* buildChicago(spot: Spot) {
               [1, 0.42, 1],
             );
             if (Math.sin(a) > -0.2)
-              k.add(sph(0.05, 6, 5), '#ffe7a8', [Math.cos(a) * 0.44, y + 0.07, Math.sin(a) * 0.44]);
+              k.add(sph(0.05, 6, 5), lit('#ffe7a8', '#ffd98a'), [
+                Math.cos(a) * 0.44,
+                y + 0.07,
+                Math.sin(a) * 0.44,
+              ]);
           }
       });
     }
@@ -122,7 +131,8 @@ export function* buildChicago(spot: Spot) {
       const c = new Kit()
         .add(rb(1, 0.5, 0.52, 0.1), '#e9eef6', [0, 0.3, 0])
         .add(rb(1.01, 0.1, 0.53, 0.03), '#2f62ff', [0, 0.16, 0]);
-      for (let j = 0; j < 4; j++) c.add(plane(0.17, 0.2), '#8fc8ea', [-0.36 + j * 0.24, 0.37, 0.268]);
+      for (let j = 0; j < 4; j++)
+        c.add(plane(0.17, 0.2), lit('#8fc8ea', '#ffe3a1'), [-0.36 + j * 0.24, 0.37, 0.268]);
       const g = c.mesh();
       stage.world.add(g);
       return g;
@@ -170,7 +180,11 @@ export function* buildChicago(spot: Spot) {
         );
     }
     for (let i = 0; i < 24; i++)
-      w.add(sph(0.035, 8, 6), '#fff3cf', [Math.cos(i * 0.2618) * 1.19, Math.sin(i * 0.2618) * 1.19, 0.19]);
+      w.add(sph(0.035, 8, 6), lit('#fff3cf', '#ffefb0'), [
+        Math.cos(i * 0.2618) * 1.19,
+        Math.sin(i * 0.2618) * 1.19,
+        0.19,
+      ]);
     const wh = w.mesh();
     wh.position.set(0.95, 1.55, 0);
     pg.add(wh);
