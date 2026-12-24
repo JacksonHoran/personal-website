@@ -28,7 +28,7 @@ const BARK = '#8a5636';
 
 const leaf = (k: Kit, x: number, y: number, z: number, r: number) => k.add(sph(r, 14, 9), WHITE, [x, y, z]);
 
-const SHAPES: Record<Species, () => Kit> = {
+export const SHAPES: Record<Species, () => Kit> = {
   pine() {
     const k = new Kit().add(cyl(0.07, 0.1, 0.4, 10), BARK, [0, 0.2, 0]);
     const tiers = [
@@ -188,7 +188,7 @@ export function* buildPlants(stage: Stage) {
       ink.instanceMatrix = trees.instanceMatrix;
       trees.frustumCulled = ink.frustumCulled = false;
       stage.world.add(trees, ink);
-      stage.outlines.push(ink);
+      stage.addOutline(ink);
       stage.addChunk(((part + 0.5) * GAP) / R, 0.62, trees, ink);
     }
     yield;

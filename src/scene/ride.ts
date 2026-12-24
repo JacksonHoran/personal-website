@@ -9,6 +9,7 @@ import { Heavens } from './heavens';
 import { buildLand } from './land';
 import { uNight, uPixel, uTime } from './materials';
 import { TAU, clamp, lerp, smooth, vec } from './math';
+import { buildFarSide, buildOcean } from './beyond';
 import { buildPlaces } from './places';
 import { GAP, LAST, N, R, SPOTS, STRETCHES, WEST, stopAtStretch } from './planet';
 import { buildPlants } from './plants';
@@ -150,6 +151,10 @@ export class Ride {
   /** How much night the lights were last set for. */
   private lightedFor = -1;
   private held = false;
+  /** What is left to build behind the planet. Nobody has to wait for it. */
+  private farSide: Generator<void> | null = null;
+  /** Milliseconds until that work starts. The page finishes loading first. */
+  private settling = 900;
 
   /** Builds and draws the scene in short slices, so the page stays responsive while it loads. */
   static async create(options: RideOptions) {
@@ -213,8 +218,10 @@ export class Ride {
     yield* buildLand(stage);
     yield* buildPlaces(stage);
     yield* buildPlants(stage);
+    yield* buildOcean(stage);
     this.resize();
     this.pose(0, 0);
+    this.farSide = buildFarSide(stage);
   }
 
   // --- what the page can ask for
@@ -345,6 +352,10 @@ export class Ride {
 
   // --- one frame
 
+  private get building() {
+    return this.farSide !== null && this.distanceGoal > 0;
+  }
+
   /** Moves the ride by dt seconds and draws it. */
   step(dt: number, t: number) {
     this.pose(dt, t);
@@ -370,7 +381,11 @@ export class Ride {
     clouds.rotation.z = (WEST * this.position * 0.72) / R + this.spin + (this.calm ? 0 : t * 0.006);
     this.rider.update(this.velocity, dt, t, this.calm);
     for (const tick of ticks) tick(dt, t);
-    this.stage.showNearSide(world.rotation.z, this.distance > 0.02);
+    if (this.distance > 0.02) {
+      world.updateWorldMatrix(true, false);
+      const viewer = world.worldToLocal(spare.copy(this.camera.position)).normalize();
+      this.stage.showNearSide(world.rotation.z, viewer);
+    } else this.stage.showNearSide(world.rotation.z, null);
     this.canvas.dataset.facing = this.rider.facing;
     if (this.started) this.announceStop();
     this.paint();
@@ -530,8 +545,7 @@ export class Ride {
       shadow.map?.dispose();
       shadow.map = null;
     }
-    // Moving outlines to an empty layer hides them without touching the far-side skipping.
-    for (const o of this.stage.outlines) o.layers.set(outlines ? 0 : 31);
+    this.stage.showOutlines(outlines);
     this.resize();
   }
 
@@ -540,7 +554,10 @@ export class Ride {
     const ms = this.lastFrame ? now - this.lastFrame : 16;
     this.lastFrame = now;
     if (this.held) return;
-    if (this.started) this.quality.frame(ms);
+    // Frames with building work in them say nothing about how fast this device draws.
+    if (this.started && !this.building) this.quality.frame(ms);
+    // One piece in every frame, and only from space. The ride never slows down for it.
+    if (this.building && (this.settling -= ms) < 0 && this.farSide!.next().done) this.farSide = null;
     this.step(Math.min(0.05, ms / 1000), now / 1000);
   };
 
@@ -627,15 +644,23 @@ export class Ride {
     this.rayAt(x, y);
     const { picks } = this.stage;
     const [first] = raycaster.intersectObjects(
-      picks.map((p) => p.object),
+      picks.map((p) => p.object).filter((o) => this.shows(o)),
       false,
     );
     const pick = first && picks.find((p) => p.object === first.object);
     if (!pick) return;
     const field: unknown = pick.object.userData.field;
     if (typeof field === 'string') this.events.onSign?.(field);
-    if (!this.distanceGoal) pick.hit();
-    else if (pick.stretch !== undefined) this.go(stopAtStretch(pick.stretch));
+    // From space, a landmark by the road is somewhere to go. The rest is there to play with.
+    if (this.distanceGoal && pick.stretch !== undefined) this.go(stopAtStretch(pick.stretch));
+    else pick.hit();
+  }
+
+  /** Whether something is part of the picture. Rays also hit what is hidden. */
+  private shows(object: THREE.Object3D) {
+    let o: THREE.Object3D | null = object;
+    while (o?.visible && o !== this.scene) o = o.parent;
+    return o === this.scene;
   }
 
   private point(x: number, y: number) {
