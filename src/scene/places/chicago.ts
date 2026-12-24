@@ -1,8 +1,9 @@
 import * as THREE from 'three';
-import { Kit, WHITE, box, cone, cyl, extrude, lit, plane, rb, sph, tor, tower, windowPaint } from '../kit';
+import { Kit, WHITE, box, cone, cyl, lit, plane, rb, sph, tower, windowPaint } from '../kit';
 import { TAU, lerp } from '../math';
 import { R, place } from '../planet';
 import type { Spot } from '../stage';
+import { buildNavyPier } from './navy-pier';
 
 /** The Chicago skyline, the elevated train and the pier. */
 export function* buildChicago(spot: Spot) {
@@ -141,68 +142,6 @@ export function* buildChicago(spot: Spot) {
       const q = spot.at + 0.2 + Math.sin((stage.calm ? 0 : t) * 0.22) * 3.6;
       cars.forEach((c, i) => place(c, q + (i - 1) * 1.07, -1.95, 1.44));
     });
-    // wheel on the pier
-    const pr = new Kit()
-      .add(rb(4.4, 0.14, 1.4, 0.04), '#c98d5a', [0, 0.1, 0])
-      .add(rb(1.2, 0.6, 0.8, 0.05), '#f4e4cc', [-1.4, 0.45, 0])
-      .add(
-        extrude(
-          [
-            [-0.7, 0],
-            [0.7, 0],
-            [0, 0.4],
-          ],
-          0.9,
-        ),
-        '#e8372c',
-        [-1.4, 0.74, 0],
-      );
-    for (let i = 0; i < 7; i++)
-      for (const z of [-0.6, 0.6]) pr.rod([-2 + i * 0.66, 0.1, z], [-2 + i * 0.66, -0.9, z], 0.05, '#8a5636');
-    for (const z of [-0.24, 0.24])
-      pr.rod([0.35, 0.15, z], [0.95, 1.55, z], 0.045, WHITE).rod(
-        [1.55, 0.15, z],
-        [0.95, 1.55, z],
-        0.045,
-        WHITE,
-      );
-    const pg = pr.mesh(),
-      w = new Kit().add(cyl(0.09, 0.09, 0.6, 14), '#e8372c', [0, 0, 0], [Math.PI / 2, 0, 0]);
-    for (const z of [-0.15, 0.15]) {
-      w.add(tor(1.15, 0.03), WHITE, [0, 0, z]);
-      for (let i = 0; i < 6; i++)
-        w.rod(
-          [-Math.cos(i * 0.5236) * 1.15, -Math.sin(i * 0.5236) * 1.15, z],
-          [Math.cos(i * 0.5236) * 1.15, Math.sin(i * 0.5236) * 1.15, z],
-          0.012,
-          '#dfe5ee',
-          5,
-        );
-    }
-    for (let i = 0; i < 24; i++)
-      w.add(sph(0.035, 8, 6), lit('#fff3cf', '#ffefb0'), [
-        Math.cos(i * 0.2618) * 1.19,
-        Math.sin(i * 0.2618) * 1.19,
-        0.19,
-      ]);
-    const wh = w.mesh();
-    wh.position.set(0.95, 1.55, 0);
-    pg.add(wh);
-    const gd = Array.from({ length: 12 }, (_, i) => {
-      const c = new Kit()
-        .add(rb(0.22, 0.22, 0.24, 0.07), ['#e8372c', '#ffd23f', '#2f62ff', '#2fb0a0'][i % 4]!)
-        .mesh();
-      pg.add(c);
-      return c;
-    });
-    stage.ticks.push((_, t) => {
-      const a = (stage.calm ? 0 : t) * 0.18;
-      wh.rotation.z = a;
-      gd.forEach((c, i) => {
-        const q = a + i * 0.5236;
-        c.position.set(0.95 + Math.cos(q) * 1.15, 1.55 + Math.sin(q) * 1.15 - 0.12, 0);
-      });
-    });
-    spot.put(pg, 5.4, 5.2, -0.2);
   }
+  yield* buildNavyPier(spot);
 }
