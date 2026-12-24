@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { cookies } from 'next/headers';
 import type { ReactNode } from 'react';
+import { Analytics } from '@vercel/analytics/next';
 import { loadContent } from '@/server/content';
 import { siteUrl } from '@/server/site-url';
 import { THEMES, THEME_COLORS, THEME_COOKIE, readTheme } from '@/site/theme-choice';
@@ -44,7 +45,10 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       data-theme={await chosenTheme()}
       className={`${display.variable} ${body.variable} ${bodyItalic.variable}`}
     >
-      <body>{children}</body>
+      <body>
+        {children}
+        <Analytics />
+      </body>
     </html>
   );
 }
