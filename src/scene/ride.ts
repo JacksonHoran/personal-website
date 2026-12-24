@@ -31,10 +31,20 @@ export interface RideEvents {
   onView(planet: boolean): void;
   /** The visitor started to turn the whole planet, or it came to rest again. */
   onTurning(turning: boolean): void;
+  /** The visitor tapped something while the whole planet was in view. */
+  onTap(): void;
   /** Called only when a color or the progress changed since the last frame. */
   onPaint(paint: Paint): void;
   /** A sign was clicked. The editor uses this to open its field. */
   onSign?(field: string): void;
+}
+
+/** A part of the picture, in pixels from its top left corner. */
+export interface Frame {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
 }
 
 export interface RideOptions extends RideEvents {
@@ -97,7 +107,7 @@ async function inSlices(job: Generator<void>, signal: AbortSignal) {
 export class Ride {
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
-  private readonly camera = new THREE.PerspectiveCamera(FIELD_OF_VIEW, 1, 3, 260);
+  private readonly camera = new THREE.PerspectiveCamera(FIELD_OF_VIEW, 1, 3, 400);
   /** By night this is the moon. */
   private readonly sunlight = new THREE.DirectionalLight();
   private readonly skylight = new THREE.HemisphereLight();
@@ -145,6 +155,10 @@ export class Ride {
 
   private width = 1;
   private height = 1;
+  /** Where the page wants the whole planet. Without a wish it fills the picture. */
+  private planetFrame: Frame | null = null;
+  /** Which landmark shows itself off next. */
+  private turnToShow = 0;
   private frameRequest = 0;
   private lastFrame = 0;
   private painted = '';
@@ -291,6 +305,32 @@ export class Ride {
   /** Turns day into night, or back. */
   setNight(night: boolean) {
     this.nightGoal = night ? 1 : 0;
+  }
+
+  /** Fits the whole planet into a part of the picture, so nothing on the page has to cover it. */
+  setPlanetFrame(frame: Frame) {
+    this.planetFrame = frame;
+  }
+
+  /** Sways the whole planet a little, as an invitation to turn it. */
+  sway() {
+    if (this.distanceGoal) this.globe.beckon();
+  }
+
+  /** Lets one of the landmarks in view show what a tap does. Returns where that is in the picture. */
+  showOff(): { x: number; y: number } | null {
+    const { camera, stage, width, height } = this;
+    // While the camera is still on its way out, nothing stays in one spot of the picture.
+    if (!this.distanceGoal || this.distance < 0.98 || this.calm) return null;
+    const viewer = origin.clone().add(camera.position).normalize();
+    const spot = ({ object }: { object: THREE.Object3D }) => object.getWorldPosition(vec());
+    const facing = stage.tricks.filter((s) => this.shows(s.object) && spot(s).normalize().dot(viewer) > 0.4);
+    if (!facing.length) return null;
+    const next = facing[this.turnToShow++ % facing.length]!;
+    next.hit();
+    const at = spot(next);
+    at.setLength(at.length() + 1).project(camera);
+    return { x: ((at.x + 1) / 2) * width, y: ((1 - at.y) / 2) * height };
   }
 
   /** Holds the ride while something covers it, such as the résumé. */
@@ -512,15 +552,26 @@ export class Ride {
     const aspect = width / height;
     const k = smooth(0, 1, this.distance);
     // On a phone held sideways the card covers the right half, so the rider moves to the middle of the left half.
-    if (height <= 500 && aspect >= 1.25)
-      camera.setViewOffset(width, height, width * 0.24 * (1 - k), 0, width, height);
+    const aside = height <= 500 && aspect >= 1.25 ? width * 0.24 : 0;
+    const frame = this.planetFrame ?? { x: 0, y: 0, width, height };
+    const shiftX = lerp(aside, width / 2 - (frame.x + frame.width / 2), k);
+    const shiftY = lerp(0, height / 2 - (frame.y + frame.height / 2), k);
+    if (shiftX || shiftY) camera.setViewOffset(width, height, shiftX, shiftY, width, height);
     else if (camera.view?.enabled) camera.clearViewOffset();
-    const far = (R + 7.4) / HALF_VIEW / Math.min(1, aspect * 0.98);
+    const room = Math.max(1, Math.min(frame.width, frame.height) * 0.98);
+    const far = ((R + 7.4) / HALF_VIEW) * (height / room);
     camera.position.set(this.lean * 1.6, R + 6.6, tall ? 29 : 23.5).lerp(spare.set(0, 0, far), k);
     camera.lookAt(spare.set(this.lean * 0.3, R + (tall ? -0.6 : 0.55), 0).lerp(origin, k));
     uPixel.value = ((2 * HALF_VIEW) / height) * lerp(1.9, 1.2, k) * (height < 560 ? 0.85 : 1);
     camera.updateMatrixWorld();
-    this.heavens.update({ camera, distance: k, tall, turn: this.stage.world.rotation.z });
+    // An upright phone has no empty corner, so there the sun looks out from behind the planet.
+    const beside = tall
+      ? {
+          x: ((frame.x + frame.width / 2 + room * 0.37) / width) * 2 - 1,
+          y: 1 - ((frame.y + frame.height / 2 - room * 0.37) / height) * 2,
+        }
+      : { x: 0.8, y: 0.5 };
+    this.heavens.update({ camera, distance: k, tall, beside, turn: this.stage.world.rotation.z });
   }
 
   // --- size and quality
@@ -651,6 +702,7 @@ export class Ride {
     if (!pick) return;
     const field: unknown = pick.object.userData.field;
     if (typeof field === 'string') this.events.onSign?.(field);
+    if (this.distanceGoal) this.events.onTap();
     // From space, a landmark by the road is somewhere to go. The rest is there to play with.
     if (this.distanceGoal && pick.stretch !== undefined) this.go(stopAtStretch(pick.stretch));
     else pick.hit();

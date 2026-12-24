@@ -42,6 +42,8 @@ export class Stage {
   readonly ticks: Tick[] = [];
   readonly picks: Pickable[] = [];
   readonly clearings: Clearing[] = [];
+  /** Things away from the road that do something when they are tapped. */
+  readonly tricks: { object: THREE.Object3D; hit: () => void }[] = [];
   private readonly outlines: THREE.Object3D[] = [];
   private outlined = true;
   private readonly chunks: Chunk[] = [];
@@ -138,6 +140,7 @@ export class Stage {
     object.traverse((o) => {
       if (isPainted(o)) this.picks.push({ object: o, hit, stretch });
     });
+    if (onHit && stretch === undefined) this.tricks.push({ object: spring, hit });
     this.ticks.push((dt) => {
       if (bounce <= 0) return;
       bounce = Math.max(0, bounce - dt * 1.7);

@@ -105,6 +105,35 @@ describe('the planet in the hand', () => {
     expect(globe.turning).toBe(false);
   });
 
+  test('sways as an invitation, and comes back to exactly where it was', () => {
+    const globe = new Globe(false);
+    const upright = new THREE.Quaternion();
+    globe.beckon();
+    let furthest = 0;
+    for (let i = 0; i < 300; i++) {
+      globe.update(0.016, false);
+      furthest = Math.max(furthest, globe.object.quaternion.angleTo(upright));
+      // The visitor did nothing, so nothing may count as their doing.
+      expect(globe.turning).toBe(false);
+    }
+    expect(furthest).toBeGreaterThan(0.3);
+    expect(globe.object.quaternion.angleTo(upright)).toBeLessThan(0.001);
+  });
+
+  test('a hand stops the sway, and visitors who asked for less motion never see it', () => {
+    const globe = new Globe(false);
+    globe.beckon();
+    for (let i = 0; i < 40; i++) globe.update(0.016, false);
+    globe.pull(ray(0, 0), 0);
+    const held = globe.object.quaternion.clone();
+    for (let i = 0; i < 40; i++) globe.update(0.016, false);
+    expect(globe.object.quaternion.angleTo(held)).toBeLessThan(0.001);
+    const calm = new Globe(true);
+    calm.beckon();
+    for (let i = 0; i < 40; i++) calm.update(0.016, false);
+    expect(calm.object.quaternion.angleTo(new THREE.Quaternion())).toBe(0);
+  });
+
   test('the wheel turns it by the same distance, however many steps that takes', () => {
     const globe = new Globe(false);
     for (let i = 0; i < 5; i++) globe.roll(0, 0.1);

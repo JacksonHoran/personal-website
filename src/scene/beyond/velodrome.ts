@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Kit, WHITE, extrude, person, rb } from '../kit';
 import { TAU, lerp } from '../math';
-import { FAR } from '../planet';
+import { FAR, R } from '../planet';
 import type { Stage } from '../stage';
 import { cyclist } from './cyclist';
 import { Plot, ring } from './plot';
@@ -68,7 +68,11 @@ export function* buildVelodrome(stage: Stage) {
 
   let sprint = 0;
   const ringBell = () => (sprint = 5);
-  plot.object.add(stage.springy(bowl, ringBell));
+  const spring = stage.springy(bowl, ringBell);
+  // The bowl is shaped around the middle of the planet, but it bounces on the ground.
+  spring.position.y = R;
+  bowl.position.y = -R;
+  plot.object.add(spring);
 
   plot
     .patch('#cdbb96', 0, 0, LONG + WIDTH + 0.55, SHORT + WIDTH + 0.55, { h: 0.04 })

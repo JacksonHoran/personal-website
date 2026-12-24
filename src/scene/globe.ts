@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Trail } from './hands';
-import { smooth, vec } from './math';
+import { TAU, smooth, vec } from './math';
 import { R } from './planet';
 
 /** Beyond this part of the radius a grip slides toward the rim. On the bare sphere it would jump there. */
@@ -11,6 +11,9 @@ const FASTEST = 6;
 const FRICTION = 1.9;
 const GLIDE = 12;
 const RIGHTING = 2.6;
+/** The little turn that shows it can be turned, in radians, and how long that takes. */
+const SWAY = vec(0.09, 0.34, 0);
+const SWAY_SECONDS = 2.4;
 /** Slower than this, in turns of one radian per second, nobody sees it move. */
 const STILL = 0.12;
 
@@ -29,6 +32,9 @@ export class Globe {
   /** Turns asked for by the wheel and not made yet. */
   private readonly owed = vec();
 
+  /** What is left of the sway, from 1 to 0. */
+  private sway = 0;
+
   constructor(private readonly calm: boolean) {}
 
   get held() {
@@ -42,6 +48,7 @@ export class Globe {
 
   /** Stops it under a finger. */
   stop() {
+    this.sway = 0;
     this.push.set(0, 0, 0);
     this.owed.set(0, 0, 0);
   }
@@ -66,8 +73,14 @@ export class Globe {
     this.grip = this.trail = null;
   }
 
+  /** Turns a little and comes back, to show that it can be turned. */
+  beckon() {
+    if (!this.calm && !this.turning) this.sway = 1;
+  }
+
   /** Rolls the side facing the viewer by a distance, in planet radii to the right and down. */
   roll(right: number, down: number) {
+    this.sway = 0;
     this.push.set(0, 0, 0);
     this.owed.x += down;
     this.owed.y += right;
@@ -88,6 +101,11 @@ export class Globe {
       this.grip = this.trail = null;
       this.object.quaternion.slerp(UPRIGHT, 1 - Math.exp(-dt * RIGHTING));
       return;
+    }
+    if (this.sway) {
+      const before = swayed(this.sway);
+      this.sway = Math.max(0, this.sway - dt / SWAY_SECONDS);
+      this.turn(spare.copy(SWAY).multiplyScalar(swayed(this.sway) - before));
     }
     const step = spare.copy(this.owed).multiplyScalar(this.calm ? 1 : 1 - Math.exp(-dt * GLIDE));
     this.owed.sub(step);
@@ -115,6 +133,9 @@ export function gripAt(ray: THREE.Ray) {
   const beside = smooth(EDGE, 1 / EDGE, out);
   return spot.addScaledVector(viewer, -beside * spot.dot(viewer)).normalize();
 }
+
+/** Out and back again, starting and ending gently. */
+const swayed = (left: number) => (1 - Math.cos(left * TAU)) / 2;
 
 const CENTER = vec();
 const UPRIGHT = new THREE.Quaternion();
