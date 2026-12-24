@@ -50,7 +50,8 @@ describe('the planet in the hand', () => {
   };
   const drag = (path: (k: number) => [number, number], calm = false) => {
     const globe = new Globe(calm);
-    for (let i = 0; i <= 60; i++) globe.pull(ray(...path(i / 60)), i * 16);
+    globe.grab(ray(...path(0)), 0);
+    for (let i = 1; i <= 60; i++) globe.pull(ray(...path(i / 60)), i * 16);
     return globe;
   };
 
@@ -75,6 +76,26 @@ describe('the planet in the hand', () => {
       const { z, w } = quarter(way).object.quaternion;
       expect(2 * Math.atan2(z, w)).toBeCloseTo((way * Math.PI) / 2, 3);
     }
+  });
+
+  test('two fingers twist it around the spot between them', () => {
+    const globe = new Globe(false);
+    const spot = gripAt(ray(0.3, 0.2));
+    globe.grab(ray(0.3, 0.2), 0);
+    for (let i = 1; i <= 10; i++) globe.pull(ray(0.3, 0.2), i * 16, 0.1);
+    const { quaternion } = globe.object;
+    expect(spot.clone().applyQuaternion(quaternion).angleTo(spot)).toBeLessThan(0.001);
+    // Clockwise for the viewer, so what was above the middle is on the right now.
+    expect(new THREE.Vector3(0, 1, 0).applyQuaternion(quaternion).x).toBeGreaterThan(0.5);
+    expect(quaternion.angleTo(new THREE.Quaternion())).toBeGreaterThan(0.7);
+  });
+
+  test('taking hold again somewhere else does not make it jump', () => {
+    const globe = drag((k) => [k * 0.3, 0]);
+    const before = globe.object.quaternion.clone();
+    globe.grab(ray(-0.4, 0.3), 1000);
+    globe.pull(ray(-0.4, 0.3), 1016);
+    expect(globe.object.quaternion.angleTo(before)).toBeLessThan(0.001);
   });
 
   test('a finger that crosses the rim does not make it jump', () => {
@@ -124,7 +145,7 @@ describe('the planet in the hand', () => {
     const globe = new Globe(false);
     globe.beckon();
     for (let i = 0; i < 40; i++) globe.update(0.016, false);
-    globe.pull(ray(0, 0), 0);
+    globe.grab(ray(0, 0), 0);
     const held = globe.object.quaternion.clone();
     for (let i = 0; i < 40; i++) globe.update(0.016, false);
     expect(globe.object.quaternion.angleTo(held)).toBeLessThan(0.001);

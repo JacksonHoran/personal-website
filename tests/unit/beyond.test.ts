@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { beforeAll, describe, expect, test } from 'vitest';
 import type { SceneText } from '@/content/schema';
 import { buildFarSide, buildOcean } from '@/scene/beyond';
-import { ISLANDS } from '@/scene/beyond/islands';
+import { ISLANDS, isDry } from '@/scene/beyond/islands';
 import { ground } from '@/scene/land';
 import { FAR, FAR_LEVEL, R, anglesOf, direction } from '@/scene/planet';
 import { Stage } from '@/scene/stage';
@@ -38,6 +38,8 @@ describe('the places away from the road', () => {
 
   test.each(Object.entries(ISLANDS))('%s has water all round it', (_, site) => {
     for (const p of ring(site, site.size + 0.6)) expect(ground(...anglesOf(p))[1]).toBeGreaterThan(0.6);
+    for (const p of ring(site, site.size + 0.6)) expect(isDry(p)).toBe(false);
+    for (const p of ring(site, site.size * 0.8)) expect(isDry(p)).toBe(true);
   });
 
   test.each(Object.entries(FAR))('%s stands on level, dry ground', (_, site) => {

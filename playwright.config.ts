@@ -23,7 +23,7 @@ export default defineConfig({
   projects: [
     {
       name: 'site',
-      testMatch: /site\.spec|access\.spec|a11y\.spec|night\.spec|email\.spec|hands\.spec/,
+      testMatch: /site\.spec|access\.spec|a11y\.spec|night\.spec|email\.spec|hands\.spec|zoom\.spec/,
       use: chromium,
     },
     { name: 'publishing', testMatch: /publishing\.spec/, use: chromium },

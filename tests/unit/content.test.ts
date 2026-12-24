@@ -53,7 +53,7 @@ describe('the night sky', () => {
 
 describe('older versions of the content', () => {
   test('open even though they have no words for the newest buttons', () => {
-    const added = ['night', 'emailCopied', 'hintSpin', 'hintTap'] as const;
+    const added = ['night', 'emailCopied', 'hintSpin', 'hintTap', 'zoomIn', 'zoomOut'] as const;
     const ui = Object.fromEntries(
       Object.entries(site.ui).filter(([key]) => !(added as readonly string[]).includes(key)),
     );

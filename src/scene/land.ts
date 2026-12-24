@@ -75,6 +75,42 @@ const float = (values: ArrayLike<number>, size: number) =>
 const COLUMNS = 600;
 const ROWS = 104;
 
+/** Near the poles only every second, fourth or later column goes on. Each step divides the next one. */
+const STRIDES = [1, 2, 4, 8, 24, 120];
+
+/** How far a row is from the road, as an angle. Rows sit closer together near it, where the camera looks. */
+const latitude = (row: number) => {
+  const q = (row / ROWS) * 2 - 1;
+  return (Math.sign(q) * Math.abs(q) ** 1.55 * Math.PI) / 2;
+};
+
+/**
+ * Joins the points of the grid into triangles. All columns meet at the two poles, and there they would be
+ * thinner than a pixel, which shows up as loose dots. So most of them end on the way, and the others stay
+ * about as wide as they are at the road.
+ */
+export function joinGrid() {
+  const strides = Array.from({ length: ROWS + 1 }, (_, j) => {
+    const narrowed = 1 / Math.cos(latitude(j));
+    return STRIDES.findLast((stride) => stride <= narrowed * 1.25) ?? 1;
+  });
+  const point = (j: number, i: number) => j * (COLUMNS + 1) + i;
+  const corners: number[] = [];
+  for (let j = 0; j < ROWS; j++) {
+    const [here, next] = [strides[j]!, strides[j + 1]!];
+    // Between two widths, several triangles on the narrow side share one corner on the wide side.
+    const [wide, narrow, wideRow, narrowRow] = here > next ? [here, next, j, j + 1] : [next, here, j + 1, j];
+    const up = wideRow > narrowRow;
+    const add = (a: number, b: number, c: number) => corners.push(...(up ? [a, b, c] : [a, c, b]));
+    for (let i = 0; i < COLUMNS; i += wide) {
+      for (let c = i; c < i + wide; c += narrow)
+        add(point(wideRow, i), point(narrowRow, c), point(narrowRow, c + narrow));
+      add(point(wideRow, i + wide), point(wideRow, i), point(narrowRow, i + wide));
+    }
+  }
+  return corners;
+}
+
 export function* buildLand(stage: Stage) {
   const { world } = stage;
   const count = (ROWS + 1) * (COLUMNS + 1);
@@ -89,9 +125,7 @@ export function* buildLand(stage: Stage) {
   const step = 0.006;
   let n = 0;
   for (let j = 0; j <= ROWS; j++) {
-    // Rows sit closer together near the road, where the camera looks.
-    const q = (j / ROWS) * 2 - 1;
-    const t = ((Math.sign(q) * Math.abs(q) ** 1.55 * Math.PI) / 2) * 0.9995;
+    const t = latitude(j);
     const inner = clamp(t, -1.54, 1.54);
     for (let i = 0; i <= COLUMNS; i++, n++) {
       const a = (i / COLUMNS) * TAU;
@@ -111,15 +145,7 @@ export function* buildLand(stage: Stage) {
     if (j % 4 === 0) yield;
   }
 
-  const index = new Uint32Array(ROWS * COLUMNS * 6);
-  let k = 0;
-  for (let j = 0; j < ROWS; j++)
-    for (let i = 0; i < COLUMNS; i++) {
-      const a = j * (COLUMNS + 1) + i;
-      const b = a + COLUMNS + 1;
-      index.set([b, a, a + 1, b + 1, b, a + 1], k);
-      k += 6;
-    }
+  const index = new Uint32Array(joinGrid());
 
   const sheet = (p: Float32Array, m: Float32Array) => {
     const g = new THREE.BufferGeometry();

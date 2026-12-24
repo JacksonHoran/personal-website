@@ -50,11 +50,15 @@ The doubled distance came from adding speed on top of the finger's own movement.
 7. **Nothing covers the planet.** The name sits above it and the buttons below it, and on a phone held sideways they sit beside it. The styles leave an empty box, and the camera fits the planet into that box.
 8. **The planet says what it can do.** A small note comes up for a few seconds, and the planet sways to show that it can be turned. The next note is about tapping, and a landmark in view shows what a tap does. Each note goes away by itself, or as soon as the visitor has done it. Nobody is told about something they already found.
 9. **Less motion means less motion.** For visitors who asked for that, nothing rolls on after they let go.
+10. **Two fingers zoom the planet.** It grows around the spot between them, and turns when they twist. A trackpad does the same around the pointer. It stretches a little past each end and springs back. On the road two fingers still enlarge the words.
+11. **Closer means lower.** The camera leans back as it comes down, so landmarks stand up the way they do on the ride, and the sun moves round to light their fronts. From straight above there would only be roofs.
+12. **There is a button for everything.** Nobody has to pinch. The plus button heads for the nearest landmark, because the middle of the planet is often only water. The big name gives up its room, and the small name at the top leads back out.
 
 ## What was not chosen
 
 - **Snapping to the nearest stop.** The card already belongs to the nearest stop, so there is nothing to line up, and snapping would break the first rule.
 - **Turning the planet around one axis at a time.** It is simpler, but it cannot follow a swipe in a circle.
+- **Zooming with a plain wheel or two fingers sliding on a trackpad.** Those already turn the planet, and a browser cannot tell a wheel from a trackpad. Holding Ctrl makes the wheel zoom.
 - **Autopilot that comes back after a pause.** It was tried here at about a second and a half, and it took visitors away from what they had just scrolled to. Baymard's advice for carousels is the same, and so is the W3C's.
 
 ## Where it lives
@@ -62,7 +66,8 @@ The doubled distance came from adding speed on top of the finger's own movement.
 - `src/site/use-hands.ts` listens to fingers, the mouse and the wheel.
 - `src/scene/hands.ts` reads direction and speed from a swipe.
 - `src/scene/globe.ts` is the planet in the hand.
-- `tests/unit/hands.test.ts` and `tests/e2e/hands.spec.ts` check the rules above.
+- `src/scene/ride.ts` moves the camera, and `src/site/ZoomButtons.tsx` holds the two buttons.
+- `tests/unit/hands.test.ts`, `tests/e2e/hands.spec.ts` and `tests/e2e/zoom.spec.ts` check the rules above.
 
 ## Read more
 

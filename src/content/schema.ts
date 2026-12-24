@@ -57,6 +57,8 @@ export const UI_LABELS = {
   interestsHeading: 'Résumé heading, interests',
   hintSpin: 'Hint over the whole planet, about turning it',
   hintTap: 'Hint over the whole planet, about tapping it',
+  zoomIn: 'Zoom in button, for screen readers',
+  zoomOut: 'Zoom out button, for screen readers',
   sceneDescription: 'Description of the 3D scene, for screen readers',
   timelineLabel: 'Name of the timeline, for screen readers',
   rideTo: 'Timeline dots, for screen readers. {stop} becomes the stop',
@@ -178,6 +180,8 @@ export const siteSchema = z.strictObject({
     emailCopied: 'Email copied',
     hintSpin: 'Give my world a spin',
     hintTap: 'Tap around and explore',
+    zoomIn: 'Zoom in',
+    zoomOut: 'Zoom out',
   }),
   stops: z
     .array(stop)

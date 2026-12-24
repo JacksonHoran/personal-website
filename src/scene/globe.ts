@@ -53,24 +53,37 @@ export class Globe {
     this.owed.set(0, 0, 0);
   }
 
-  /** Follows the finger. The first call takes hold. */
-  pull(ray: THREE.Ray, time: number) {
-    const spot = gripAt(ray);
-    if (!this.grip || !this.trail) {
-      this.stop();
-      this.trail = new Trail(time);
-    } else {
-      const turn = this.grip.clone().cross(spot);
-      turn.setLength(this.grip.angleTo(spot));
-      this.turn(turn);
-      this.trail.add(turn, time);
+  /** Takes hold of the spot under a finger. */
+  grab(ray: THREE.Ray, time: number) {
+    this.stop();
+    this.trail = new Trail(time);
+    this.grip = gripAt(ray);
+  }
+
+  /** Follows the finger. Two fingers can also twist it, in radians clockwise. */
+  pull(ray: THREE.Ray, time: number, twist = 0) {
+    if (!this.grip || !this.trail) return;
+    if (twist) {
+      const viewer = ray.origin.clone().normalize();
+      this.turn(spare.copy(viewer).multiplyScalar(-twist));
+      this.grip.applyAxisAngle(viewer, -twist);
     }
+    const spot = gripAt(ray);
+    this.trail.add(this.bring(this.grip, spot), time);
     this.grip = spot;
   }
 
+  /** Lets it roll on as fast as the hand was going. */
   letGo(time: number) {
     if (this.trail && !this.calm) this.push.copy(this.trail.speed(time)).clampLength(0, FASTEST);
     this.grip = this.trail = null;
+  }
+
+  /** Turns it the short way, until one direction from the center points where another did. Returns that turn. */
+  bring(from: THREE.Vector3, to: THREE.Vector3) {
+    const turn = from.clone().cross(to).setLength(from.angleTo(to));
+    this.turn(turn);
+    return turn;
   }
 
   /** Turns a little and comes back, to show that it can be turned. */
