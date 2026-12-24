@@ -16,6 +16,7 @@ import { Timeline } from './Timeline';
 import { useHands } from './use-hands';
 import { usePlanetFrame } from './use-planet-frame';
 import { useRide } from './use-ride';
+import { ZoomButtons } from './ZoomButtons';
 import './site.css';
 
 /** What the editor's preview can ask the site to do. */
@@ -57,7 +58,7 @@ export function Site({ content, onReady, onSign }: Props) {
   };
   const night = useNight();
   const hints = useHints();
-  const { ride, state, stop, riding, fromSpace } = useRide({
+  const { ride, state, stop, riding, fromSpace, zoom } = useRide({
     canvas,
     planet,
     content,
@@ -165,7 +166,7 @@ export function Site({ content, onReady, onSign }: Props) {
   return (
     <main
       ref={root}
-      className={`ride ${fromSpace ? 'from-space' : ''} ${state}`}
+      className={`ride ${fromSpace ? 'from-space' : ''} ${fromSpace && zoom !== 'whole' ? 'zoomed' : ''} ${state}`}
       style={firstSky as CSSProperties}
     >
       <div ref={sky} className="sky" />
@@ -194,7 +195,13 @@ export function Site({ content, onReady, onSign }: Props) {
         <div ref={planet} className="planet">
           {!appeared && <div className="ocean" />}
         </div>
-        <Hint ui={ui} ride={ride} hints={hints} active={state === 'ready' && fromSpace && !resumeOpen} />
+        <ZoomButtons ui={ui} zoom={zoom} onZoom={(times) => ride.current?.zoomBy(times)} />
+        <Hint
+          ui={ui}
+          ride={ride}
+          hints={hints}
+          active={state === 'ready' && fromSpace && zoom === 'whole' && !resumeOpen}
+        />
         <div className="actions">
           <button
             className="go start"

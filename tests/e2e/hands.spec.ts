@@ -1,27 +1,13 @@
-import { expect, test, type CDPSession, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import site from '../../content/site.json' with { type: 'json' };
-import { atStop, info, openRide } from '../support/ride';
+import { atStop, info, openWithoutPicture, touch, type Spot } from '../support/ride';
 
 /** Real touches, which take the same way through the browser as a finger. */
 
-/** Only movement counts here. Without a graphics card, drawing would hold it up. */
-async function openWithoutPicture(page: Page) {
-  await openRide(page);
-  await expect(page.locator('.ride.ready')).toBeVisible();
-  await page.evaluate(() => {
-    const { renderer } = window.__ride as unknown as { renderer: { render(): void } };
-    renderer.render = () => {};
-  });
-}
 async function startWithoutPicture(page: Page) {
   await openWithoutPicture(page);
   await page.locator('button.start').click();
 }
-
-type Spot = readonly [x: number, y: number];
-
-const touch = (cdp: CDPSession, type: 'touchStart' | 'touchMove' | 'touchEnd', ...spots: Spot[]) =>
-  cdp.send('Input.dispatchTouchEvent', { type, touchPoints: spots.map(([x, y], id) => ({ x, y, id })) });
 
 /** Rests at the end, so nothing rolls on. */
 async function swipe(page: Page, path: (k: number) => Spot) {
@@ -173,7 +159,9 @@ test.describe('the whole planet', () => {
         const radius = Math.hypot(at(27, 0)[0] - x, at(27, 0)[1] - y);
         const inside = x - radius >= -1 && x + radius <= innerWidth + 1 && y + radius <= innerHeight + 1;
         const parts = [
-          ...document.querySelectorAll('.words h1, .words p, .intro .actions > *, .site-header > .btn'),
+          ...document.querySelectorAll(
+            '.words h1, .words p, .intro .actions > *, .zoom button, .site-header > .btn',
+          ),
         ];
         const over = parts.filter((el) => {
           const box = el.getBoundingClientRect();
@@ -190,11 +178,11 @@ test.describe('the whole planet', () => {
         return {
           inside,
           radius: Math.round(radius),
-          over: over.map((e) => e.textContent),
+          over: over.map((e) => e.textContent || e.getAttribute('aria-label')),
           off: off.map((e) => e.textContent),
         };
       });
-      expect(covered, `${width} by ${height}`).toMatchObject({ inside: true, over: [], off: [] });
+      expect.soft(covered, `${width} by ${height}`).toMatchObject({ inside: true, over: [], off: [] });
       expect(covered.radius, `${width} by ${height}`).toBeGreaterThan(Math.min(width, height) * 0.25);
     }
   });

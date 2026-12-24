@@ -3,13 +3,14 @@ import { nightSky, type Sky } from '@/content/color';
 import type { SiteContent } from '@/content/schema';
 import { STOP_IDS } from '@/content/stops';
 import { careerStops } from '@/content/view';
-import { Globe } from './globe';
+import { Globe, gripAt } from './globe';
 import { Swipe, Trail } from './hands';
 import { Heavens } from './heavens';
 import { buildLand } from './land';
 import { uNight, uPixel, uTime } from './materials';
 import { TAU, clamp, lerp, smooth, vec } from './math';
 import { buildFarSide, buildOcean } from './beyond';
+import { isDry } from './beyond/islands';
 import { buildPlaces } from './places';
 import { GAP, LAST, N, R, SPOTS, STRETCHES, WEST, stopAtStretch } from './planet';
 import { buildPlants } from './plants';
@@ -23,6 +24,9 @@ export interface Paint extends Sky {
   progress: number;
 }
 
+/** How close the camera is while the planet is in view. */
+export type Zoom = 'whole' | 'closer' | 'closest';
+
 export interface RideEvents {
   /** The nearest stop changed. The number is a position in the list of stops. */
   onStop(stop: number): void;
@@ -33,6 +37,7 @@ export interface RideEvents {
   onTurning(turning: boolean): void;
   /** The visitor tapped something while the whole planet was in view. */
   onTap(): void;
+  onZoom(zoom: Zoom): void;
   /** Called only when a color or the progress changed since the last frame. */
   onPaint(paint: Paint): void;
   /** A sign was clicked. The editor uses this to open its field. */
@@ -83,6 +88,22 @@ const MOONLIGHT: typeof DAYLIGHT = {
 };
 
 const DUSK_SECONDS = 1.6;
+
+/** How far the camera stays from the ground when it is as close as it gets, and how far it leans back there. */
+const CLOSEST = 15;
+const TILT = 0.75;
+/** How quickly a press on a zoom button is carried out. */
+const ZOOMING = 7;
+/** Fingers can stretch the zoom a little past its ends. It springs back when they let go. */
+const STRETCH = 0.07;
+const RESISTANCE = 0.25;
+/** Where the light comes from on the road, and where it comes from close to the planet. */
+const LIGHT_ON_ROAD = { from: vec(-11, R + 17, 15), to: vec(0, R - 2, -1), above: vec(0, 1, 0) };
+const LIGHT_CLOSE: typeof LIGHT_ON_ROAD = {
+  from: vec(-11, -15, R + 17),
+  to: vec(0, 0, R - 2),
+  above: vec(0, 0, 1),
+};
 
 const SLICE_MS = 5;
 
@@ -147,6 +168,16 @@ export class Ride {
   /** How much the planet turns by itself. It waits while someone holds it, and then slowly starts again. */
   private drift = 1;
   private turning = false;
+  /** 0 shows the whole planet, 1 is as close as the camera gets to it. */
+  private zoom = 0;
+  private zoomGoal = 0;
+  /** The spot of the window that stays where it is while the zoom changes. Without one it is the middle. */
+  private zoomSpot: { x: number; y: number } | null = null;
+  /** The landmark that moves to the middle while the camera comes closer. */
+  private zoomSight: THREE.Object3D | null = null;
+  private announcedZoom: Zoom = 'whole';
+  /** How far the camera is from what it looks at. */
+  private away = 1;
   /** The finger or mouse that moves the scene, and where it was last. */
   private hand: { x: number; y: number; swipe: Swipe; trail: Trail } | null = null;
   private wheel = new Swipe();
@@ -217,8 +248,6 @@ export class Ride {
 
   private *build() {
     const { sunlight, skylight, stage, scene, globe } = this;
-    sunlight.position.set(-11, R + 17, 15);
-    sunlight.target.position.set(0, R - 2, -1);
     sunlight.castShadow = true;
     sunlight.shadow.mapSize.set(2048, 2048);
     Object.assign(sunlight.shadow.camera, { left: -17, right: 17, top: 13, bottom: -11, near: 2, far: 60 });
@@ -265,6 +294,43 @@ export class Ride {
 
   showPlanet() {
     this.setView(1);
+    this.zoomGoal = 0;
+    this.zoomSpot = this.zoomSight = null;
+  }
+
+  /** The planet fills the picture, and can be turned and zoomed. */
+  get onPlanet() {
+    return this.distanceGoal > 0;
+  }
+
+  /** Makes the planet this many times larger. A spot of the window stays where it is, if there is one. */
+  zoomBy(times: number, spot?: { x: number; y: number }) {
+    if (!this.onPlanet) return;
+    this.globe.stop();
+    this.zoomGoal = clamp(this.zoomGoal + this.zoomFor(times), 0, 1);
+    this.zoomSpot = spot ?? null;
+    this.zoomSight = !spot && times > 1 ? this.nearestSight() : null;
+  }
+
+  /** The landmark closest to the middle of the picture. The middle itself is often nothing but water. */
+  private nearestSight() {
+    const { camera, stage } = this;
+    const viewer = camera.position.clone().normalize();
+    let nearest = Infinity;
+    let sight: THREE.Object3D | null = null;
+    for (const { object } of stage.picks) {
+      const at = object.getWorldPosition(vec());
+      // Whatever flies or swims would only lead away from the sights.
+      const flies = at.length() > R + 4;
+      if (flies || !this.shows(object) || !isDry(stage.world.worldToLocal(at.clone()).normalize())) continue;
+      if (at.clone().normalize().dot(viewer) < 0.4) continue;
+      const { x, y } = at.project(camera);
+      const off = Math.hypot(x * camera.aspect, y);
+      if (off >= nearest || Math.max(Math.abs(x), Math.abs(y)) > 0.9) continue;
+      nearest = off;
+      sight = object;
+    }
+    return sight;
   }
 
   /** Rides to a stop, forward or back. */
@@ -367,6 +433,7 @@ export class Ride {
     this.goal = null;
     this.setView(0);
     this.distance = 0;
+    this.zoom = this.zoomGoal = 0;
     this.spin = 0;
     this.globe.reset();
     this.setAuto(false);
@@ -384,6 +451,7 @@ export class Ride {
       facing: this.rider.facing,
       riding: this.auto,
       turned: this.globe.object.quaternion.angleTo(new THREE.Quaternion()),
+      zoom: this.zoom,
       calls,
       triangles,
       quality: this.quality.step,
@@ -411,12 +479,14 @@ export class Ride {
     if (this.globe.turning !== this.turning) this.events.onTurning((this.turning = this.globe.turning));
     this.drift = this.turning ? 0 : lerp(this.drift, 1, 1 - Math.exp(-dt * 0.7));
     const { world, clouds, ticks } = this.stage;
-    if (this.distanceGoal) this.spin -= this.calm ? 0 : dt * 0.06 * this.drift;
+    // Close by, whatever the visitor is looking at must not slip away.
+    if (this.distanceGoal) this.spin -= this.calm ? 0 : dt * 0.06 * this.drift * (1 - this.closeness);
     else this.spin = lerp(this.spin, Math.round(this.spin / TAU) * TAU, 1 - Math.exp(-dt * 2.6));
     this.distance = lerp(this.distance, this.distanceGoal, 1 - Math.exp(-dt * 2.1));
     // Visitors who asked for less motion get a straight cut instead of a swoop.
     if (this.calm || Math.abs(this.distance - this.distanceGoal) < 0.0004) this.distance = this.distanceGoal;
     if (this.calm && !this.distanceGoal) this.spin = 0;
+    if (!this.distance) this.zoom = this.zoomGoal = 0;
     world.rotation.z = (WEST * this.position) / R + this.spin;
     clouds.rotation.z = (WEST * this.position * 0.72) / R + this.spin + (this.calm ? 0 : t * 0.006);
     this.rider.update(this.velocity, dt, t, this.calm);
@@ -429,7 +499,38 @@ export class Ride {
     this.canvas.dataset.facing = this.rider.facing;
     if (this.started) this.announceStop();
     this.paint();
+    this.zoomIn(dt);
     this.aimCamera(dt);
+  }
+
+  /** Brings the camera closer, or further away, a little in every frame. */
+  private zoomIn(dt: number) {
+    const { zoomGoal, zoomSpot, zoomSight } = this;
+    const zoom = zoomGoal < 0.03 ? 'whole' : zoomGoal > 0.97 ? 'closest' : 'closer';
+    if (zoom !== this.announcedZoom) this.events.onZoom((this.announcedZoom = zoom));
+    if (this.zoom === zoomGoal) return;
+    const before = zoomSpot && this.groundAt(zoomSpot);
+    const left = 1 - this.zoom;
+    this.zoom = lerp(this.zoom, zoomGoal, this.calm ? 1 : 1 - Math.exp(-dt * ZOOMING));
+    if (Math.abs(this.zoom - zoomGoal) < 0.001) this.zoom = zoomGoal;
+    this.aimCamera(0);
+    const after = before && zoomSpot && this.groundAt(zoomSpot);
+    if (after) this.globe.bring(before, after);
+    if (!zoomSight) return;
+    // It arrives in the middle when the camera is as close as it gets.
+    const from = zoomSight.getWorldPosition(vec()).normalize();
+    const way = from.angleTo(FRONT) * clamp((left - (1 - this.zoom)) / left, 0, 1);
+    this.globe.bring(from, from.clone().applyAxisAngle(spare.crossVectors(from, FRONT).normalize(), way));
+  }
+
+  /** How much of the zoom makes the planet this many times larger. */
+  private zoomFor(times: number) {
+    return Math.log(times) / Math.log((this.farthest - R) / CLOSEST);
+  }
+
+  /** The same as the zoom, but it starts and ends gently. The view changes its angle along with it. */
+  private get closeness() {
+    return smooth(0, 1, this.zoom);
   }
 
   /** Where he is, in stretches from 0 up to N. */
@@ -546,24 +647,50 @@ export class Ride {
     return (2 * HALF_VIEW * (this.tall ? 29.4 : 24.1)) / this.height;
   }
 
+  /** The part of the picture that the whole planet has to fit into. */
+  private get frameOnPage(): Frame {
+    return this.planetFrame ?? { x: 0, y: 0, width: this.width, height: this.height };
+  }
+
+  /** How far the camera is from the center when it shows the whole planet. */
+  private get farthest() {
+    const { width, height } = this.frameOnPage;
+    return ((R + 7.4) / HALF_VIEW) * (this.height / Math.max(1, Math.min(width, height) * 0.98));
+  }
+
   private aimCamera(dt: number) {
-    const { camera, width, height, tall } = this;
+    const { camera, width, height, tall, sunlight, skylight, closeness } = this;
     this.lean = lerp(this.lean, this.leanGoal, 1 - Math.exp(-dt * 2.5));
     const aspect = width / height;
     const k = smooth(0, 1, this.distance);
     // On a phone held sideways the card covers the right half, so the rider moves to the middle of the left half.
     const aside = height <= 500 && aspect >= 1.25 ? width * 0.24 : 0;
-    const frame = this.planetFrame ?? { x: 0, y: 0, width, height };
-    const shiftX = lerp(aside, width / 2 - (frame.x + frame.width / 2), k);
-    const shiftY = lerp(0, height / 2 - (frame.y + frame.height / 2), k);
+    const frame = this.frameOnPage;
+    // Close by, the planet fills the window, and the middle of the window is the middle of the view.
+    const shiftX = lerp(aside, (width / 2 - (frame.x + frame.width / 2)) * (1 - closeness), k);
+    const shiftY = lerp(0, (height / 2 - (frame.y + frame.height / 2)) * (1 - closeness), k);
     if (shiftX || shiftY) camera.setViewOffset(width, height, shiftX, shiftY, width, height);
     else if (camera.view?.enabled) camera.clearViewOffset();
     const room = Math.max(1, Math.min(frame.width, frame.height) * 0.98);
-    const far = ((R + 7.4) / HALF_VIEW) * (height / room);
-    camera.position.set(this.lean * 1.6, R + 6.6, tall ? 29 : 23.5).lerp(spare.set(0, 0, far), k);
-    camera.lookAt(spare.set(this.lean * 0.3, R + (tall ? -0.6 : 0.55), 0).lerp(origin, k));
-    uPixel.value = ((2 * HALF_VIEW) / height) * lerp(1.9, 1.2, k) * (height < 560 ? 0.85 : 1);
+    // It comes down over the side that faces the viewer, and leans back until the landmarks stand up.
+    const above = CLOSEST * ((this.farthest - R) / CLOSEST) ** (1 - this.zoom);
+    const tilt = TILT * closeness;
+    const overPlanet = spare.set(0, -above * Math.sin(tilt), R + above * Math.cos(tilt));
+    camera.position.set(this.lean * 1.6, R + 6.6, tall ? 29 : 23.5).lerp(overPlanet, k);
+    // On the way down to the road it stays clear of the towers.
+    if (camera.position.length() < R + 12) camera.position.setLength(R + 12);
+    const lookAt = spare.set(this.lean * 0.3, R + (tall ? -0.6 : 0.55), 0);
+    camera.lookAt(lookAt.lerp(seen.set(0, 0, R * closeness), k));
+    this.away = camera.position.distanceTo(lookAt);
+    uPixel.value =
+      ((2 * HALF_VIEW) / height) * lerp(1.9, 1.2, k * (1 - closeness)) * (height < 560 ? 0.85 : 1);
     camera.updateMatrixWorld();
+    // The light goes along, so the landmarks look the way they do from the road. The clouds make room.
+    const along = k * closeness;
+    sunlight.position.lerpVectors(LIGHT_ON_ROAD.from, LIGHT_CLOSE.from, along);
+    sunlight.target.position.lerpVectors(LIGHT_ON_ROAD.to, LIGHT_CLOSE.to, along);
+    skylight.position.lerpVectors(LIGHT_ON_ROAD.above, LIGHT_CLOSE.above, along);
+    this.stage.clouds.scale.setScalar(1 + 0.5 * along);
     // An upright phone has no empty corner, so there the sun looks out from behind the planet.
     const beside = tall
       ? {
@@ -635,6 +762,7 @@ export class Ride {
   /** A hand on the scene stops whatever still rolls from the last push. */
   press() {
     this.globe.stop();
+    this.zoomSpot = this.zoomSight = null;
     if (this.auto || this.goal !== null) return;
     this.owed = this.velocity = 0;
   }
@@ -643,7 +771,7 @@ export class Ride {
   grab(x: number, y: number, time: number) {
     this.hand = { x, y, swipe: new Swipe(), trail: new Trail(time) };
     this.canvas.style.cursor = 'grabbing';
-    if (this.distanceGoal) this.globe.pull(this.rayAt(x, y), time);
+    if (this.distanceGoal) this.globe.grab(this.rayAt(x, y), time);
     else this.takeOver();
   }
 
@@ -659,11 +787,24 @@ export class Ride {
     hand.trail.add(spare.set(along, 0, 0), time);
   }
 
+  /** Two fingers hold the planet by the spot between them. It grows as they part, and turns when they do. */
+  pinch(x: number, y: number, times: number, twist: number, time: number) {
+    if (!this.hand || !this.onPlanet) return;
+    const step = this.zoomFor(times);
+    const past = step > 0 ? this.zoom > 1 : this.zoom < 0;
+    this.zoom = clamp(this.zoom + step * (past ? RESISTANCE : 1), -STRETCH, 1 + STRETCH);
+    this.zoomGoal = this.zoom;
+    this.aimCamera(0);
+    this.globe.pull(this.rayAt(x, y), time, twist);
+  }
+
   /** Lets the scene roll on as fast as the hand was going. */
   letGo(time: number) {
     const { hand } = this;
     if (!hand) return;
     this.hand = null;
+    this.zoomGoal = clamp(this.zoomGoal, 0, 1);
+    this.zoomSpot = this.zoomSight = null;
     this.canvas.style.cursor = '';
     this.globe.letGo(time);
     if (this.distanceGoal || this.goal !== null) return;
@@ -675,7 +816,7 @@ export class Ride {
   /** Scrolling moves the scene the way it would move a page. A fresh scroll may pick a new direction. */
   scroll(deltaX: number, deltaY: number, fresh: boolean) {
     if (this.distanceGoal) {
-      const radius = (this.height / 2) * (R / this.camera.position.z / HALF_VIEW);
+      const radius = (this.height / 2) * (R / this.away / HALF_VIEW);
       this.globe.roll(-deltaX / radius, -deltaY / radius);
       return;
     }
@@ -720,6 +861,12 @@ export class Ride {
     return pointer.set(((x - box.left) / box.width) * 2 - 1, 1 - ((y - box.top) / box.height) * 2);
   }
 
+  /** The direction from the center to the ground at a spot of the window, or nothing in the sky. */
+  private groundAt({ x, y }: { x: number; y: number }) {
+    const ray = this.rayAt(x, y);
+    return ray.distanceToPoint(origin) < R ? gripAt(ray) : null;
+  }
+
   private rayAt(x: number, y: number) {
     raycaster.setFromCamera(this.point(x, y), this.camera);
     return raycaster.ray;
@@ -730,6 +877,9 @@ export class Ride {
 const tint = new THREE.Color();
 const dark = new THREE.Color();
 const spare = vec();
+const seen = vec();
 const origin = vec();
+/** The side of the planet that faces the viewer. */
+const FRONT = vec(0, 0, 1);
 const pointer = new THREE.Vector2();
 const raycaster = new THREE.Raycaster();

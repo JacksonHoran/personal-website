@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { Kit, WHITE, box, cone, cyl, lathe, lit, pane, person, rb, sph, tor, type Triple } from '../kit';
+import { ground } from '../land';
 import { TAU, seeded } from '../math';
-import { ARC, R, WATER_LEVEL } from '../planet';
+import { ARC, R, WATER_LEVEL, anglesOf, direction } from '../planet';
 import { SHAPES } from '../plants';
 import type { Stage } from '../stage';
 import { Plot } from './plot';
@@ -30,6 +31,15 @@ export const ISLANDS = {
   easter: { u: 0.28 * ARC, v: 16.8, size: 3.3 },
   sandbank: { u: 0.885 * ARC, v: 17, size: 2.5 },
 };
+
+/** Whether there is land in a direction from the center of the planet. */
+export function isDry(way: THREE.Vector3) {
+  const [, shore] = ground(...anglesOf(way));
+  const onIsland = Object.values(ISLANDS).some(
+    ({ u, v, size }) => direction(u / R, v / R).angleTo(way) * R < size,
+  );
+  return shore < 0 || onIsland;
+}
 
 /** The top of every island is flat, and this far above the sea. */
 const TOP = 0.42;

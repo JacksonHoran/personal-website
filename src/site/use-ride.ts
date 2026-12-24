@@ -2,7 +2,7 @@
 
 import { useEffect, useEffectEvent, useRef, useState, type RefObject } from 'react';
 import type { SiteContent } from '@/content/schema';
-import type { Paint, Ride } from '@/scene/ride';
+import type { Paint, Ride, Zoom } from '@/scene/ride';
 import { frameOf } from './use-planet-frame';
 
 export type RideState = 'loading' | 'ready' | 'failed';
@@ -53,6 +53,7 @@ export function useRide({ canvas, planet, content, night, onPaint, onSign, onTur
   const [stop, setStop] = useState<number | null>(null);
   const [riding, setRiding] = useState(false);
   const [fromSpace, setFromSpace] = useState(true);
+  const [zoom, setZoom] = useState<Zoom>('whole');
   const paint = useEffectEvent(onPaint);
   const turning = useEffectEvent(onTurning);
   const tapped = useEffectEvent(onTap);
@@ -79,6 +80,7 @@ export function useRide({ canvas, planet, content, night, onPaint, onSign, onTur
         onView: setFromSpace,
         onTurning: (now) => turning(now),
         onTap: () => tapped(),
+        onZoom: setZoom,
         onPaint: (p) => paint(p),
         onSign: (field) => sign(field),
       });
@@ -107,5 +109,5 @@ export function useRide({ canvas, planet, content, night, onPaint, onSign, onTur
   useEffect(() => ride.current?.setContent(content), [content]);
   useEffect(() => ride.current?.setNight(night), [night]);
 
-  return { ride, state, stop, riding, fromSpace };
+  return { ride, state, stop, riding, fromSpace, zoom };
 }

@@ -88,6 +88,14 @@
 }
 .words {
   padding: 0 16px;
+  transition:
+    opacity 0.3s,
+    visibility 0.3s;
+}
+/* Close by, the planet needs the whole window. The small name at the top takes over, and it leads back out. */
+.zoomed .words {
+  opacity: 0;
+  visibility: hidden;
 }
 .words h1 {
   --one-line: calc(168vw / var(--letters));
@@ -119,17 +127,65 @@
   border-radius: 50%;
   background: light-dark(#1a7db8, #143a6b);
 }
+/* In a corner of the planet's box, where a round planet leaves room. It takes no room of its own. */
+.zoom {
+  position: relative;
+  align-self: stretch;
+  height: 0;
+}
+.zoom > div {
+  position: absolute;
+  right: 18px;
+  bottom: 0;
+  display: grid;
+  overflow: hidden;
+  border-radius: 10px;
+}
+.zoom button {
+  display: grid;
+  place-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: var(--button);
+  color: var(--text);
+  cursor: pointer;
+  pointer-events: auto;
+}
+.zoom button + button {
+  border-top: 1px solid var(--line);
+}
+.zoom button:hover {
+  background: var(--text);
+  color: var(--paper);
+}
+.zoom button[aria-disabled='true'] {
+  background: var(--button);
+  color: light-dark(#8d99ae, #6d7a97);
+  cursor: default;
+}
+.zoom button:focus-visible {
+  outline-offset: -4px;
+}
+.zoom svg {
+  width: 22px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+}
 .intro .actions {
   justify-content: center;
   margin-top: 10px;
 }
-.intro button,
-.intro .btn {
+.intro .actions > * {
   min-height: 50px;
   padding: 0 21px;
   pointer-events: auto;
 }
-.intro button:disabled {
+.intro .actions button:disabled {
   background: var(--red);
   color: #fff;
   cursor: progress;
@@ -265,7 +321,14 @@
   color: var(--ink);
   font: 800 22px/1 var(--display);
 }
-.who:hover {
+/* Close by, the scene passes behind it. */
+.zoomed .who {
+  padding: 0 14px;
+  background: var(--button);
+  color: var(--text);
+}
+.who:hover,
+.zoomed .who:hover {
   background: none;
   color: var(--ink);
   text-decoration: underline;
@@ -275,7 +338,7 @@
   top: 72px;
   bottom: auto;
 }
-.from-space .who,
+.from-space:not(.zoomed) .who,
 .from-space .controls {
   opacity: 0;
   visibility: hidden;
@@ -643,12 +706,31 @@
     right: 16px;
   }
 }
+/* Small screens have two small corners and no large one. */
+@media (max-width: 640px), (max-height: 500px) and (min-aspect-ratio: 5/4) {
+  .zoom > div {
+    right: 10px;
+    left: 10px;
+    display: flex;
+    flex-direction: row-reverse;
+    justify-content: space-between;
+    border-radius: 0;
+  }
+  .zoom button,
+  .zoom button + button {
+    border: 0;
+    border-radius: 10px;
+  }
+}
 /* The name takes one line per word, which leaves room for the buttons next to it. */
 @media (max-width: 460px) {
   .who {
     width: min-content;
     white-space: normal;
     text-align: left;
+  }
+  .zoomed .who {
+    padding: 0 6px;
   }
 }
 @media (max-width: 380px) {
@@ -695,9 +777,14 @@
     align-self: start;
     margin-top: 12px;
   }
-  .hints {
+  .hints,
+  .zoom {
     grid-area: planet;
     align-self: end;
+  }
+  .zoom > div {
+    right: 0;
+    left: 0;
   }
   .banner {
     top: 60px;
