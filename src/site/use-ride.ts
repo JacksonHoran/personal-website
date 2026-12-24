@@ -3,11 +3,14 @@
 import { useEffect, useEffectEvent, useRef, useState, type RefObject } from 'react';
 import type { SiteContent } from '@/content/schema';
 import type { Paint, Ride } from '@/scene/ride';
+import { frameOf } from './use-planet-frame';
 
 export type RideState = 'loading' | 'ready' | 'failed';
 
 interface Options {
   canvas: RefObject<HTMLCanvasElement | null>;
+  /** The empty box on the page that the whole planet has to fit into. */
+  planet: RefObject<HTMLElement | null>;
   content: SiteContent;
   night: boolean;
   onPaint(paint: Paint): void;
@@ -44,7 +47,7 @@ async function afterFirstView() {
 }
 
 /** Loads the 3D ride after the page is on screen, keeps its content current and cleans up after it. */
-export function useRide({ canvas, content, night, onPaint, onSign, onTurning, onTap }: Options) {
+export function useRide({ canvas, planet, content, night, onPaint, onSign, onTurning, onTap }: Options) {
   const ride = useRef<Ride | null>(null);
   const [state, setState] = useState<RideState>('loading');
   const [stop, setStop] = useState<number | null>(null);
@@ -82,6 +85,9 @@ export function useRide({ canvas, content, night, onPaint, onSign, onTurning, on
       // The content or the time of day may have changed while the scene was being built.
       created.setContent(current().content);
       created.setNight(current().night);
+      // Later would be too late. The planet would show up at the wrong size and then jump.
+      const frame = frameOf(planet.current);
+      if (frame) created.setPlanetFrame(frame);
       ride.current = created;
       Object.assign(window, { __ride: created });
       setState('ready');
@@ -96,7 +102,7 @@ export function useRide({ canvas, content, night, onPaint, onSign, onTurning, on
       ride.current?.dispose();
       ride.current = null;
     };
-  }, [canvas]);
+  }, [canvas, planet]);
 
   useEffect(() => ride.current?.setContent(content), [content]);
   useEffect(() => ride.current?.setNight(night), [night]);

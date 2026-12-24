@@ -35,6 +35,8 @@ interface Props {
 
 /** The time a card takes to leave before the next one enters. It matches the CSS. */
 const SWAP_MS = 380;
+/** The time the planet takes to appear. It matches the CSS. */
+const APPEAR_MS = 600;
 
 export function Site({ content, onReady, onSign }: Props) {
   const mark = useMark();
@@ -57,6 +59,7 @@ export function Site({ content, onReady, onSign }: Props) {
   const hints = useHints();
   const { ride, state, stop, riding, fromSpace } = useRide({
     canvas,
+    planet,
     content,
     night,
     onPaint,
@@ -65,6 +68,7 @@ export function Site({ content, onReady, onSign }: Props) {
     onTap: hints.onTap,
   });
   const shown = useDelayed(stop, SWAP_MS);
+  const appeared = useDelayed(state, APPEAR_MS) === 'ready';
 
   useEffect(() => {
     if (state === 'loading') return;
@@ -188,7 +192,7 @@ export function Site({ content, onReady, onSign }: Props) {
           <p {...mark('person.tagline')}>{person.tagline}</p>
         </div>
         <div ref={planet} className="planet">
-          <div className="ocean" />
+          {!appeared && <div className="ocean" />}
         </div>
         <Hint ui={ui} ride={ride} hints={hints} active={state === 'ready' && fromSpace && !resumeOpen} />
         <div className="actions">

@@ -15,6 +15,41 @@ test('the name, line and buttons are there before any 3D has loaded', async ({ p
   await expect(page.getByRole('link', { name: site.ui.readResume })).toBeVisible();
 });
 
+test('the flat planet waits behind the picture, so it can never cover the real one', async ({ page }) => {
+  // Only the scripts stay away. The styles have to arrive.
+  await page.route('**/_next/static/chunks/**/*.js', (route) => route.abort());
+  await page.goto('/');
+  const order = await page.evaluate(() => {
+    const flat = document.querySelector<HTMLElement>('.ocean')!;
+    flat.style.pointerEvents = 'auto';
+    const { x, y, width, height } = flat.getBoundingClientRect();
+    return document.elementsFromPoint(x + width / 2, y + height / 2).map((el) => el.className || el.tagName);
+  });
+  expect(order.slice(0, 3)).toEqual(['CANVAS', 'ocean', 'sky']);
+});
+
+test('the planet has its own place from the first moment it shows', async ({ page }) => {
+  await page.addInitScript(() => {
+    const seen = window as unknown as { __ride?: { planetFrame: unknown }; __first?: unknown };
+    new MutationObserver((_, watching) => {
+      if (!document.querySelector('.ride.ready')) return;
+      watching.disconnect();
+      seen.__first = { ...(seen.__ride!.planetFrame as object) };
+    }).observe(document, { subtree: true, attributeFilter: ['class'] });
+  });
+  await openRide(page);
+  await expect(page.locator('.ride.ready')).toBeVisible();
+  const first = await page.evaluate(() => (window as unknown as { __first?: unknown }).__first);
+  expect(first).toEqual(await page.locator('.planet').boundingBox());
+});
+
+test('the flat planet is gone once the real one is there', async ({ page }) => {
+  await openRide(page);
+  await expect(page.locator('.ride.ready')).toBeVisible();
+  await expect(page.locator('.ocean')).toHaveCount(0);
+  await expect(page.locator('.ride canvas')).toHaveCSS('opacity', '1');
+});
+
 test('rides from the first stop to the last with the timeline', async ({ page }) => {
   await startRide(page);
   await atStop(page, 'boston');

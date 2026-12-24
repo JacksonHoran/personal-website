@@ -1,4 +1,9 @@
 /* The ride fills the window. Layers from back to front: sky, banner, ocean, canvas, everything else. */
+.sky,
+.banner,
+.planet {
+  z-index: -1;
+}
 .ride {
   position: fixed;
   inset: 0;
@@ -105,17 +110,14 @@
   display: grid;
   place-content: center;
 }
-/* A flat stand-in, so the page looks right before any 3D has loaded */
+/* A flat stand-in, so the page looks right before any 3D has loaded. The real planet appears in front of it and
+   is a little larger, so it needs no fade of its own. Site.tsx then takes it away. */
 .ocean {
-  width: 75cqmin;
+  width: 73cqmin;
   aspect-ratio: 1;
   border: 1.6cqmin solid light-dark(#7cc96b, #2b5560);
   border-radius: 50%;
   background: light-dark(#1a7db8, #143a6b);
-  transition: opacity 0.6s;
-}
-.ready .ocean {
-  opacity: 0;
 }
 .intro .actions {
   justify-content: center;
