@@ -49,15 +49,19 @@ const rideTo = async (page: Page, id: string) => {
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
-  test('a finger turns the planet in every direction, and the words step aside', async ({ page }) => {
+  test('a finger turns the planet in every direction, and the words stay where they are', async ({
+    page,
+  }) => {
     await openWithoutPicture(page);
     const words = page.locator('.intro h1');
+    const planet = (await page.locator('.planet').boundingBox())!;
+    const [x, y] = [planet.x + planet.width / 2, planet.y + planet.height / 2];
     let before = 0;
     for (const path of [
-      line([195, 520], 0, -110),
-      line([195, 340], 0, 110),
-      line([130, 370], 110, 0),
-      (k: number): Spot => [195 + 170 * Math.sin(k * 3), 422 - 170 * Math.cos(k * 3)],
+      line([x, y + 70], 0, -110),
+      line([x, y - 80], 0, 110),
+      line([x - 65, y - 50], 110, 0),
+      (k: number): Spot => [x + 170 * Math.sin(k * 3), y - 170 * Math.cos(k * 3)],
     ]) {
       await swipe(page, path);
       const { turned } = await info(page);
@@ -65,13 +69,7 @@ test.describe('on a phone', () => {
       before = turned;
       await expect(page.locator('.ride')).toHaveClass(/from-space/);
     }
-    const cdp = await page.context().newCDPSession(page);
-    await touch(cdp, 'touchStart', [195, 520]);
-    await touch(cdp, 'touchMove', [195, 500]);
-    await touch(cdp, 'touchMove', [195, 480]);
-    await expect(words).toHaveCSS('opacity', '0');
-    await expect(page.locator('button.start')).toBeVisible();
-    await touch(cdp, 'touchEnd');
+    await expect(words).toBeVisible();
     await expect(words).toHaveCSS('opacity', '1');
 
     // Down on the road it has to stand upright.
@@ -139,6 +137,93 @@ test.describe('on a phone', () => {
       expect((await info(page)).along).toBeCloseTo(along, 1);
     }
     await touch(cdp, 'touchEnd');
+  });
+});
+
+test.describe('the whole planet', () => {
+  test.use({ hasTouch: true });
+
+  test('nothing covers it, whatever the shape of the window', async ({ page }) => {
+    await openWithoutPicture(page);
+    for (const [width, height] of [
+      [390, 844],
+      [375, 600],
+      [320, 568],
+      [740, 340],
+      [568, 320],
+      [820, 1180],
+      [1024, 768],
+      [1100, 700],
+      [1280, 720],
+      [1920, 1080],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      await page.waitForTimeout(150);
+      const covered = await page.evaluate(() => {
+        const ride = window.__ride as unknown as {
+          camera: { position: { clone(): { set(x: number, y: number, z: number): Point } } };
+        };
+        type Point = { project(camera: unknown): { x: number; y: number } };
+        const at = (x: number, y: number) => {
+          const p = ride.camera.position.clone().set(x, y, 0).project(ride.camera);
+          return [((p.x + 1) / 2) * innerWidth, ((1 - p.y) / 2) * innerHeight] as const;
+        };
+        const [x, y] = at(0, 0);
+        // The ground reaches 21.5 from the middle, and nearly every landmark ends within 27.
+        const radius = Math.hypot(at(27, 0)[0] - x, at(27, 0)[1] - y);
+        const inside = x - radius >= -1 && x + radius <= innerWidth + 1 && y + radius <= innerHeight + 1;
+        const parts = [
+          ...document.querySelectorAll('.words h1, .words p, .intro .actions > *, .site-header > .btn'),
+        ];
+        const over = parts.filter((el) => {
+          const box = el.getBoundingClientRect();
+          const near = [
+            Math.max(box.left, Math.min(x, box.right)),
+            Math.max(box.top, Math.min(y, box.bottom)),
+          ] as const;
+          return Math.hypot(near[0] - x, near[1] - y) < radius;
+        });
+        const off = parts.filter((el) => {
+          const box = el.getBoundingClientRect();
+          return box.left < 0 || box.right > innerWidth || box.top < 0 || box.bottom > innerHeight;
+        });
+        return {
+          inside,
+          radius: Math.round(radius),
+          over: over.map((e) => e.textContent),
+          off: off.map((e) => e.textContent),
+        };
+      });
+      expect(covered, `${width} by ${height}`).toMatchObject({ inside: true, over: [], off: [] });
+      expect(covered.radius, `${width} by ${height}`).toBeGreaterThan(Math.min(width, height) * 0.25);
+    }
+  });
+
+  test('says that it can be turned and tapped, until the visitor has done both', async ({ page }) => {
+    await openWithoutPicture(page);
+    const spin = page.getByText(site.ui.hintSpin);
+    const tap = page.getByText(site.ui.hintTap);
+    await expect(spin).toBeVisible();
+    await expect(tap).toBeHidden();
+    const box = (await page.locator('.planet').boundingBox())!;
+    const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+    await swipe(page, line([x, y], 90, 0));
+    await expect(spin).toBeHidden();
+    await expect(tap).toBeVisible();
+    // The note lies over the scene, but a finger goes through it.
+    expect(await tap.evaluate((el) => getComputedStyle(el).pointerEvents)).toBe('none');
+    await page.touchscreen.tap(x, y);
+    await expect(tap).toBeHidden();
+    await page.waitForTimeout(1500);
+    await expect(tap).toBeHidden();
+    await expect(spin).toBeHidden();
+  });
+
+  test('the notes go away by themselves', async ({ page }) => {
+    await openWithoutPicture(page);
+    await expect(page.getByText(site.ui.hintSpin)).toBeVisible();
+    await expect(page.getByText(site.ui.hintTap)).toBeVisible({ timeout: 12_000 });
+    await expect(page.getByText(site.ui.hintTap)).toBeHidden({ timeout: 12_000 });
   });
 });
 

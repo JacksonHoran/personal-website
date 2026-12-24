@@ -7,12 +7,14 @@ import { fillIn, filled, isCareerStop, stopLabel } from '@/content/view';
 import type { Paint } from '@/scene/ride';
 import { CardView } from './CardView';
 import { CopyEmail } from './CopyEmail';
+import { Hint, useHints } from './Hint';
 import { useMark } from './edit-context';
 import { ResumeBody } from './Resume';
 import { ResumeDialog } from './ResumeDialog';
 import { ThemeToggle, useNight } from './ThemeToggle';
 import { Timeline } from './Timeline';
 import { useHands } from './use-hands';
+import { usePlanetFrame } from './use-planet-frame';
 import { useRide } from './use-ride';
 import './site.css';
 
@@ -41,6 +43,7 @@ export function Site({ content, onReady, onSign }: Props) {
   const sky = useRef<HTMLDivElement>(null);
   const root = useRef<HTMLDivElement>(null);
   const fill = useRef<HTMLDivElement>(null);
+  const planet = useRef<HTMLDivElement>(null);
   const play = useRef<HTMLButtonElement>(null);
   const [resumeOpen, setResumeOpen] = useState(false);
 
@@ -51,12 +54,15 @@ export function Site({ content, onReady, onSign }: Props) {
     if (fill.current) fill.current.style.width = `${progress * 100}%`;
   };
   const night = useNight();
-  const { ride, state, stop, riding, fromSpace, turning } = useRide({
+  const hints = useHints();
+  const { ride, state, stop, riding, fromSpace } = useRide({
     canvas,
     content,
     night,
     onPaint,
     onSign,
+    onTurning: hints.onTurning,
+    onTap: hints.onTap,
   });
   const shown = useDelayed(stop, SWAP_MS);
 
@@ -99,6 +105,7 @@ export function Site({ content, onReady, onSign }: Props) {
   }, [resumeOpen, ride]);
 
   useHands(root, ride, state === 'ready');
+  usePlanetFrame(planet, ride, state === 'ready');
 
   const links = (
     <>
@@ -165,7 +172,6 @@ export function Site({ content, onReady, onSign }: Props) {
       >
         {banner}
       </p>
-      <div className="ocean" />
       <canvas
         ref={canvas}
         role="img"
@@ -173,9 +179,18 @@ export function Site({ content, onReady, onSign }: Props) {
         data-stop={stop === null ? '' : stops[stop]!.id}
       />
 
-      <section className={`intro ${fromSpace ? '' : 'off'} ${turning ? 'turning' : ''}`}>
-        <h1 {...mark('person.name')}>{person.name}</h1>
-        <p {...mark('person.tagline')}>{person.tagline}</p>
+      <section
+        className={`intro ${fromSpace ? '' : 'off'}`}
+        style={{ '--letters': person.name.length } as CSSProperties}
+      >
+        <div className="words">
+          <h1 {...mark('person.name')}>{person.name}</h1>
+          <p {...mark('person.tagline')}>{person.tagline}</p>
+        </div>
+        <div ref={planet} className="planet">
+          <div className="ocean" />
+        </div>
+        <Hint ui={ui} ride={ride} hints={hints} active={state === 'ready' && fromSpace && !resumeOpen} />
         <div className="actions">
           <button
             className="go start"

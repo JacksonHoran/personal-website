@@ -12,6 +12,8 @@ interface Options {
   night: boolean;
   onPaint(paint: Paint): void;
   onSign?(field: string): void;
+  onTurning(turning: boolean): void;
+  onTap(): void;
 }
 
 const FONT_WAIT_MS = 2500;
@@ -42,14 +44,15 @@ async function afterFirstView() {
 }
 
 /** Loads the 3D ride after the page is on screen, keeps its content current and cleans up after it. */
-export function useRide({ canvas, content, night, onPaint, onSign }: Options) {
+export function useRide({ canvas, content, night, onPaint, onSign, onTurning, onTap }: Options) {
   const ride = useRef<Ride | null>(null);
   const [state, setState] = useState<RideState>('loading');
   const [stop, setStop] = useState<number | null>(null);
   const [riding, setRiding] = useState(false);
   const [fromSpace, setFromSpace] = useState(true);
-  const [turning, setTurning] = useState(false);
   const paint = useEffectEvent(onPaint);
+  const turning = useEffectEvent(onTurning);
+  const tapped = useEffectEvent(onTap);
   const sign = useEffectEvent((field: string) => onSign?.(field));
   const current = useEffectEvent(() => ({ content, night }));
 
@@ -71,7 +74,8 @@ export function useRide({ canvas, content, night, onPaint, onSign }: Options) {
         onStop: setStop,
         onAutoChange: setRiding,
         onView: setFromSpace,
-        onTurning: setTurning,
+        onTurning: (now) => turning(now),
+        onTap: () => tapped(),
         onPaint: (p) => paint(p),
         onSign: (field) => sign(field),
       });
@@ -97,5 +101,5 @@ export function useRide({ canvas, content, night, onPaint, onSign }: Options) {
   useEffect(() => ride.current?.setContent(content), [content]);
   useEffect(() => ride.current?.setNight(night), [night]);
 
-  return { ride, state, stop, riding, fromSpace, turning };
+  return { ride, state, stop, riding, fromSpace };
 }

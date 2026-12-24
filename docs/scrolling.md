@@ -47,8 +47,9 @@ The doubled distance came from adding speed on top of the finger's own movement.
 4. **The wheel asks for a distance and not for speed.** The jumps of a mouse wheel are evened out over a moment, and nothing is added at the end.
 5. **A push rolls on.** Letting go while moving keeps it going, and it slows down like a list on a phone. A finger that rested first does not push. Touching the scene stops it.
 6. **The visitor takes over from the autopilot.** Any swipe or scroll pauses it, and the button says **Ride** to bring it back. **Keep riding** on the opening view starts it too.
-7. **The words step aside.** The name and the line below it fade while the planet turns, because they would cover the landmarks. They come back when it rests. The buttons stay.
-8. **Less motion means less motion.** For visitors who asked for that, nothing rolls on after they let go.
+7. **Nothing covers the planet.** The name sits above it and the buttons below it, and on a phone held sideways they sit beside it. The styles leave an empty box, and the camera fits the planet into that box.
+8. **The planet says what it can do.** A small note comes up for a few seconds, and the planet sways to show that it can be turned. The next note is about tapping, and a landmark in view shows what a tap does. Each note goes away by itself, or as soon as the visitor has done it. Nobody is told about something they already found.
+9. **Less motion means less motion.** For visitors who asked for that, nothing rolls on after they let go.
 
 ## What was not chosen
 

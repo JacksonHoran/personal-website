@@ -52,23 +52,6 @@
   );
 }
 
-/* A flat stand-in for the planet, so the name is readable before any 3D has loaded */
-.ocean {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: min(74vh, 72vw);
-  aspect-ratio: 1;
-  border: min(1.6vh, 1.6vw) solid light-dark(#7cc96b, #2b5560);
-  border-radius: 50%;
-  background: light-dark(#1a7db8, #143a6b);
-  transform: translate(-50%, -50%);
-  transition: opacity 0.6s;
-  pointer-events: none;
-}
-.ready .ocean {
-  opacity: 0;
-}
 .ride canvas {
   opacity: 0;
   transition: opacity 0.6s;
@@ -77,80 +60,178 @@
   opacity: 1;
 }
 
+/* The name, the planet and the buttons, one below the other. The camera fits the planet into its box (see
+   use-planet-frame.ts), so nothing here covers it. */
 .intro {
   position: absolute;
   inset: 0;
-  isolation: isolate;
-  display: grid;
-  place-content: center;
-  justify-items: center;
-  color: #fff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 64px 0 18px;
+  color: var(--ink);
   text-align: center;
-  text-shadow: 0 2px 0 light-dark(#0b5b84, #071a38);
   pointer-events: none;
   transition:
     opacity 0.5s,
     visibility 0.5s;
 }
-/* Deeper water behind the words, for contrast */
-.intro::before {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  top: 50%;
-  left: 50%;
-  width: min(68vh, 68vw);
-  aspect-ratio: 1.35;
-  background: radial-gradient(
-    closest-side,
-    light-dark(rgb(6 58 98 / 46%), rgb(4 16 42 / 60%)) 45%,
-    transparent
-  );
-  transform: translate(-50%, -50%);
-}
-/* The words step aside while someone turns the planet, and come back once it rests. */
-.intro h1,
-.intro p,
-.intro::before {
-  transition: opacity 0.5s 0.4s;
-}
-.intro.turning h1,
-.intro.turning p,
-.intro.turning::before {
-  opacity: 0;
-  transition: opacity 0.2s;
-}
 .intro.off {
   opacity: 0;
   visibility: hidden;
 }
-.intro h1 {
-  max-width: min(58vh, 74vw);
-  font-size: min(12vh, 13vw, 98px);
-  line-height: 0.88;
-  letter-spacing: -0.03em;
+.words {
+  padding: 0 16px;
 }
-.intro p {
-  max-width: min(46vh, 62vw, 330px);
-  margin: 16px 0 18px;
+.words h1 {
+  --one-line: calc(168vw / var(--letters));
+  font-size: max(28px, min(var(--one-line), 9.5vh, 84px));
+  line-height: 0.95;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+.words p {
+  margin-top: 6px;
   font-weight: 600;
   line-height: 1.35;
   text-wrap: balance;
 }
+.planet {
+  flex: 0 1 100vw;
+  width: 100%;
+  min-height: 0;
+  container-type: size;
+  display: grid;
+  place-content: center;
+}
+/* A flat stand-in, so the page looks right before any 3D has loaded */
+.ocean {
+  width: 75cqmin;
+  aspect-ratio: 1;
+  border: 1.6cqmin solid light-dark(#7cc96b, #2b5560);
+  border-radius: 50%;
+  background: light-dark(#1a7db8, #143a6b);
+  transition: opacity 0.6s;
+}
+.ready .ocean {
+  opacity: 0;
+}
 .intro .actions {
   justify-content: center;
+  margin-top: 10px;
 }
 .intro button,
 .intro .btn {
   min-height: 50px;
   padding: 0 21px;
-  text-shadow: none;
   pointer-events: auto;
 }
 .intro button:disabled {
   background: var(--red);
   color: #fff;
   cursor: progress;
+}
+
+/* Notes that say what the planet can do. They take no room, so nothing moves when one comes up. */
+.notes {
+  position: relative;
+  height: 0;
+}
+.hint {
+  position: absolute;
+  bottom: 6px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px 7px 11px;
+  border-radius: 10px;
+  background: light-dark(#17263f, #e4eaf7);
+  color: light-dark(#fff, #131c31);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  transition:
+    opacity 0.35s,
+    transform 0.35s cubic-bezier(0.2, 1.4, 0.4, 1),
+    visibility 0.35s;
+}
+.hint.out {
+  opacity: 0;
+  visibility: hidden;
+  transform: translate(-50%, 10px);
+}
+/* The tip points at the planet. */
+.hint::before {
+  content: '';
+  position: absolute;
+  top: -5px;
+  left: 50%;
+  width: 12px;
+  height: 12px;
+  margin-left: -6px;
+  border-radius: 2px;
+  background: inherit;
+  transform: rotate(45deg);
+}
+.hint svg {
+  width: 21px;
+  fill: none;
+  stroke: light-dark(#ffd05c, #c4362b);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.ripple {
+  position: absolute;
+  width: 64px;
+  height: 64px;
+  margin: -32px;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .hintSpin svg {
+    animation: swipe 2.4s ease-in-out infinite;
+  }
+  .hintTap svg {
+    animation: press 2.3s ease-in-out infinite;
+  }
+  .ripple {
+    animation: ripple 1.1s ease-out;
+  }
+}
+@keyframes swipe {
+  0%,
+  100% {
+    transform: translateX(-3px) rotate(-9deg);
+  }
+  50% {
+    transform: translateX(4px) rotate(9deg);
+  }
+}
+@keyframes press {
+  0%,
+  24%,
+  100% {
+    transform: none;
+  }
+  10% {
+    transform: translateY(2px) scale(0.8);
+  }
+}
+@keyframes ripple {
+  from {
+    opacity: 0.95;
+    transform: scale(0.15);
+  }
+  to {
+    opacity: 0;
+    transform: none;
+  }
 }
 /* Without JavaScript nothing can start, so only the résumé link is offered. */
 @media (scripting: none) {
@@ -473,6 +554,15 @@
   color: var(--grey);
 }
 
+/* There is room for the name beside the buttons in the header, which leaves more for the planet. */
+@media (min-width: 1100px) {
+  .intro {
+    padding-top: 14px;
+  }
+  .words h1 {
+    --one-line: calc((100vw - 790px) * 1.75 / var(--letters));
+  }
+}
 @media (max-width: 1060px) {
   .track span {
     visibility: hidden;
@@ -580,6 +670,33 @@
 }
 /* A phone on its side. The card takes the right half, so the ride moves to the left half (see aimCamera). */
 @media (max-height: 500px) and (min-aspect-ratio: 5/4) {
+  .intro {
+    display: grid;
+    grid-template: '. planet' 1fr 'words planet' 'actions planet' '. planet' 1fr / 1fr 1fr;
+    gap: 0 8px;
+    padding: 56px 12px 8px;
+  }
+  .words {
+    grid-area: words;
+    align-self: end;
+  }
+  .words h1 {
+    --one-line: calc(80vw / var(--letters));
+    font-size: max(24px, min(var(--one-line), 17vh));
+  }
+  .planet {
+    grid-area: planet;
+    align-self: stretch;
+  }
+  .intro .actions {
+    grid-area: actions;
+    align-self: start;
+    margin-top: 12px;
+  }
+  .hints {
+    grid-area: planet;
+    align-self: end;
+  }
   .banner {
     top: 60px;
     right: 50%;

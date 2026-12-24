@@ -6,7 +6,7 @@ import { TAU, clamp, lerp, seeded, smooth, vec } from './math';
 const STARS = 900;
 /** Stars fill a round patch of sky this wide, which is more than the widest window shows. */
 const PATCH = Math.PI / 3;
-const STAR_DISTANCE = 240;
+const STAR_DISTANCE = 330;
 /** How far the sun and the moon travel to leave the picture, in half heights of the window. */
 const TRAVEL = 1.9;
 
@@ -16,6 +16,8 @@ interface View {
   distance: number;
   /** A phone held upright. */
   tall: boolean;
+  /** Where the sun hangs beside the whole planet, from -1 to 1 across the picture and up it. */
+  beside: { x: number; y: number };
   /** How far the planet has turned. The stars turn with it. */
   turn: number;
 }
@@ -35,16 +37,17 @@ export class Heavens {
     this.stars.material.uniforms.uRatio!.value = ratio;
   }
 
-  update({ camera, distance, tall, turn }: View) {
+  update({ camera, distance, tall, beside, turn }: View) {
     const night = uNight.value;
     this.sun.visible = night < 1;
     this.moon.visible = this.stars.visible = night > 0;
     this.stars.position.copy(camera.position);
     this.stars.rotation.z = turn;
     // They stay in the same corner of the picture wherever the camera goes.
-    const x = lerp(tall ? 0.6 : 0.74, 0.8, distance);
-    const y = lerp(tall ? 0.42 : 0.3, 0.5, distance);
-    const reach = lerp(70, 190, distance);
+    const x = lerp(tall ? 0.6 : 0.74, beside.x, distance);
+    const y = lerp(tall ? 0.42 : 0.3, beside.y, distance);
+    // Always behind the planet, and in front of the stars.
+    const reach = Math.max(lerp(70, 190, distance), camera.position.z + 30);
     const hang = (body: THREE.Object3D, height: number, size: number) => {
       spare.set(x, height, 0.5).unproject(camera).sub(camera.position).normalize();
       body.position.copy(camera.position).addScaledVector(spare, reach);

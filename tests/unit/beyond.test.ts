@@ -85,6 +85,15 @@ describe.each([false, true])('with less motion %s', (calm) => {
     expect(stage.picks.filter((p) => p.stretch !== undefined)).toEqual([]);
   });
 
+  test('everything that shows itself off stands on the ground, so it bounces there', () => {
+    expect(stage.tricks.length).toBeGreaterThan(8);
+    stage.world.updateMatrixWorld(true);
+    for (const { object } of stage.tricks) {
+      const height = object.getWorldPosition(new THREE.Vector3()).length() - R;
+      expect(Math.abs(height)).toBeLessThan(1.5);
+    }
+  });
+
   test('the ride never draws it', () => {
     const front = new THREE.Vector3(0, 0, 1);
     stage.showNearSide(0, front);

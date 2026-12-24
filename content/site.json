@@ -37,6 +37,8 @@
     "leadershipHeading": "Leadership",
     "skillsHeading": "Skills",
     "interestsHeading": "Interests",
+    "hintSpin": "Give my world a spin",
+    "hintTap": "Tap around and explore",
     "sceneDescription": "A cartoon planet with a cyclist riding west from Boston to Chicago, past the places in my résumé. The résumé page has the same information in text.",
     "timelineLabel": "Career timeline",
     "rideTo": "Ride to {stop}",
