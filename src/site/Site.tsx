@@ -12,6 +12,7 @@ import { ResumeBody } from './Resume';
 import { ResumeDialog } from './ResumeDialog';
 import { ThemeToggle, useNight } from './ThemeToggle';
 import { Timeline } from './Timeline';
+import { useHands } from './use-hands';
 import { useRide } from './use-ride';
 import './site.css';
 
@@ -32,8 +33,6 @@ interface Props {
 
 /** The time a card takes to leave before the next one enters. It matches the CSS. */
 const SWAP_MS = 380;
-/** Wheel events closer together than this are one turn of the wheel, or one swipe on a trackpad. */
-const WHEEL_PAUSE_MS = 200;
 
 export function Site({ content, onReady, onSign }: Props) {
   const mark = useMark();
@@ -52,7 +51,13 @@ export function Site({ content, onReady, onSign }: Props) {
     if (fill.current) fill.current.style.width = `${progress * 100}%`;
   };
   const night = useNight();
-  const { ride, state, stop, riding, fromSpace } = useRide({ canvas, content, night, onPaint, onSign });
+  const { ride, state, stop, riding, fromSpace, turning } = useRide({
+    canvas,
+    content,
+    night,
+    onPaint,
+    onSign,
+  });
   const shown = useDelayed(stop, SWAP_MS);
 
   useEffect(() => {
@@ -93,25 +98,7 @@ export function Site({ content, onReady, onSign }: Props) {
     return () => window.removeEventListener('keydown', onKey);
   }, [resumeOpen, ride]);
 
-  useEffect(() => {
-    const el = root.current;
-    let last = -Infinity;
-    let inCard = false;
-    // React listens for wheel events passively, and a passive listener cannot stop the page from moving.
-    const onWheel = (e: WheelEvent) => {
-      // A pinch on a trackpad arrives as a wheel with Ctrl held down. Both are for making the page larger.
-      if (e.ctrlKey) return;
-      const target = e.target instanceof Element ? e.target : null;
-      if (target?.closest('dialog')) return;
-      // A turn that starts in a tall card stays there, so he does not ride off when the card reaches its end.
-      if (e.timeStamp - last > WHEEL_PAUSE_MS) inCard = canScroll(target?.closest('.card'), e.deltaY);
-      last = e.timeStamp;
-      if (inCard) return;
-      if (ride.current?.scroll(e.deltaY + e.deltaX)) e.preventDefault();
-    };
-    el?.addEventListener('wheel', onWheel, { passive: false });
-    return () => el?.removeEventListener('wheel', onWheel);
-  }, [ride, state]);
+  useHands(root, ride, state === 'ready');
 
   const links = (
     <>
@@ -186,7 +173,7 @@ export function Site({ content, onReady, onSign }: Props) {
         data-stop={stop === null ? '' : stops[stop]!.id}
       />
 
-      <section className={`intro ${fromSpace ? '' : 'off'}`}>
+      <section className={`intro ${fromSpace ? '' : 'off'} ${turning ? 'turning' : ''}`}>
         <h1 {...mark('person.name')}>{person.name}</h1>
         <p {...mark('person.tagline')}>{person.tagline}</p>
         <div className="actions">
@@ -232,13 +219,6 @@ export function Site({ content, onReady, onSign }: Props) {
       <ResumeDialog content={content} open={resumeOpen} onClose={() => setResumeOpen(false)} />
     </main>
   );
-}
-
-/** Whether there is more to see in the direction of the wheel. */
-function canScroll(el: Element | null | undefined, deltaY: number) {
-  if (!el || !deltaY) return false;
-  // Browsers round these numbers, so the end may be a pixel away.
-  return deltaY < 0 ? el.scrollTop > 0 : el.scrollTop + el.clientHeight < el.scrollHeight - 1;
 }
 
 /** Follows a value a moment later, so the old card can leave before the new one arrives. */

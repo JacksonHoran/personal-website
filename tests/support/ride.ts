@@ -8,7 +8,7 @@ interface RideHook {
   step(dt: number, t: number): void;
   toggleAuto(): void;
   dispose(): void;
-  info: { along: number; velocity: number; facing: string; riding: boolean };
+  info: { along: number; velocity: number; facing: string; riding: boolean; turned: number };
 }
 declare global {
   interface Window {
