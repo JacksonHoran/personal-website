@@ -351,8 +351,8 @@
         "organization": "Loyola University Chicago, College of Arts and Sciences, Chicago, IL",
         "dates": "Expected May 2027",
         "bullets": [
-          "3.9 out of 4.0 GPA",
-          "Relevant coursework: Theory of Programming Languages, Machine Learning, Data Structures and Algorithms, Computer Security, Calculus I and II, Discrete Structures, Probability and Statistics, CLI"
+          "3.9 GPA",
+          "**Relevant coursework**: Theory of Programming Languages, Machine Learning, Data Structures and Algorithms, Computer Security, Calculus I and II, Discrete Structures, Probability and Statistics, CLI"
         ],
         "visible": true
       }
@@ -363,15 +363,15 @@
         "organization": "HydraCor, Windham, NH (hybrid)",
         "dates": "May 2026 to present",
         "bullets": [
-          "Asset Compliance: Built end to end, from data model to UI, and now live in production to show hospitals when privacy curtains, HEPA filters, sharps containers, and other assets are due for replacement",
-          "Asset Compliance: Modeled the replacement rules behind each asset's due date, triggered by dynamic schedules, reworking legacy code into a reusable foundation that 2 newer Tracer tools now depend on",
-          "Demo Data Generator: Replaced slow manual entry by sales and QA with a 1-click generation of large datasets, using seeded randomness for unique or repeatable batches and tracking every generated row so demo data can be fully removed",
-          "AI Tooling: Extended the demo data generator with an autonomous agentic workflow that turns a simple prompt into a domain-specific demo scenario, building and verifying the output on its own before a final human review",
-          "Dark Mode: Introduced app-wide dark mode with a Tailwind token system that derives light and dark colors from 1 class, so developers no longer write separate values for each mode and colors stay consistent across the app",
-          "Custom Theming: Built a color engine that turns a company's brand colors into complete primary and secondary palettes, letting developers create components that automatically match each customer's branding across the app",
-          "Custom Theming: Launched an admin tool that lets enterprise customers apply their branding, preview components, and check WCAG contrast ratios, with automatic warnings when a color choice fails accessibility standards",
-          "Legacy Code Cleanup: Migrated the Tracer front end off a legacy component library and removed its directory, then deleted numerous dead CakePHP plugins to cut unused code from the codebase",
-          "Collaboration: Plan and scope features with fellow developers and technical leadership, take part in regular code reviews, and resolve bugs across the front end, back end, and database"
+          "**Asset Compliance**: Built end to end, from data model to UI, and now live in production to show hospitals when privacy curtains, HEPA filters, sharps containers, and other assets are due for replacement",
+          "**Asset Compliance**: Modeled the replacement rules behind each asset's due date, triggered by dynamic schedules, reworking legacy code into a reusable foundation that 2 newer Tracer tools now depend on",
+          "**Demo Data Generator**: Replaced slow manual entry by sales and QA with a 1-click generation of large datasets, using seeded randomness for unique or repeatable batches and tracking every generated row so demo data can be fully removed",
+          "**AI Tooling**: Extended the demo data generator with an autonomous agentic workflow that turns a simple prompt into a domain-specific demo scenario, building and verifying the output on its own before a final human review",
+          "**Dark Mode**: Introduced app-wide dark mode with a Tailwind token system that derives light and dark colors from 1 class, so developers no longer write separate values for each mode and colors stay consistent across the app",
+          "**Custom Theming**: Built a color engine that turns a company's brand colors into complete primary and secondary palettes, letting developers create components that automatically match each customer's branding across the app",
+          "**Custom Theming**: Launched an admin tool that lets enterprise customers apply their branding, preview components, and check WCAG contrast ratios, with automatic warnings when a color choice fails accessibility standards",
+          "**Legacy Code Cleanup**: Migrated the Tracer front end off a legacy component library and removed its directory, then deleted numerous dead CakePHP plugins to cut unused code from the codebase",
+          "**Collaboration**: Plan and scope features with fellow developers and technical leadership, take part in regular code reviews, and resolve bugs across the front end, back end, and database"
         ],
         "visible": true
       },
@@ -388,7 +388,7 @@
       {
         "title": "Foreman",
         "organization": "M.J. Coakley Landscape, Medway, MA",
-        "dates": "May 2024 to August 2025, seasonal",
+        "dates": "May 2024 to August 2025, (seasonal)",
         "bullets": [
           "Led teams of 3-6 members on 30+ projects per season with a 94% on-time completion rate, successfully onboarded 6 new employees, and oversaw job sites for 84 consecutive workdays without a work-related injury"
         ],
@@ -406,7 +406,7 @@
     "leadership": [
       {
         "title": "Member, Gamma Iota chapter",
-        "organization": "Alpha Kappa Psi Professional Fraternity, Chicago, IL",
+        "organization": "Alpha Kappa Psi ",
         "dates": "September 2025 to present",
         "bullets": [
           "Completed a rigorous 7-week professional development program focused on leadership, communication, and public speaking through mock interviews, corporate presentations, networking events, and alumni outreach"
