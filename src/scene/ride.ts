@@ -3,6 +3,8 @@ import { nightSky, type Sky } from '@/content/color';
 import type { SiteContent } from '@/content/schema';
 import { STOP_IDS } from '@/content/stops';
 import { careerStops } from '@/content/view';
+import { Globe } from './globe';
+import { Swipe, Trail } from './hands';
 import { Heavens } from './heavens';
 import { buildLand } from './land';
 import { uNight, uPixel, uTime } from './materials';
@@ -26,6 +28,8 @@ export interface RideEvents {
   onAutoChange(riding: boolean): void;
   /** The camera is heading out to the whole planet, or down to the road. */
   onView(planet: boolean): void;
+  /** The visitor started to turn the whole planet, or it came to rest again. */
+  onTurning(turning: boolean): void;
   /** Called only when a color or the progress changed since the last frame. */
   onPaint(paint: Paint): void;
   /** A sign was clicked. The editor uses this to open its field. */
@@ -43,6 +47,14 @@ export interface RideOptions extends RideEvents {
 
 const CRUISE = 1.8;
 const STROLL = 0.36;
+/** How quickly he stops pedalling, and how quickly the road catches up with the wheel. */
+const FRICTION = 1.9;
+const GLIDE = 12;
+/** The fastest he goes after a push, and for the wheel. */
+const TOP_SPEED = 26;
+const TOP_SCROLL_SPEED = 40;
+/** The furthest the wheel can get ahead of him, so he stops soon after it does. */
+const MOST_OWED = 12;
 const FIELD_OF_VIEW = 30;
 const HALF_VIEW = Math.tan((FIELD_OF_VIEW * Math.PI) / 360);
 /** Three.js divides light by pi. The scene was lit before it did. */
@@ -90,6 +102,7 @@ export class Ride {
   private readonly skylight = new THREE.HemisphereLight();
   private readonly heavens = new Heavens();
   private readonly rider = new Rider();
+  private readonly globe: Globe;
   private readonly stage: Stage;
   private readonly quality: QualityGovernor;
   private readonly calm: boolean;
@@ -120,9 +133,14 @@ export class Ride {
   private spin = -0.4;
   private lean = 0;
   private leanGoal = 0;
-  /** Seconds left before the autopilot takes over again after the visitor moved the scene. */
-  private handsOn = 0;
-  private drag: { x: number; moved: number; time: number } | null = null;
+  /** How much the planet turns by itself. It waits while someone holds it, and then slowly starts again. */
+  private drift = 1;
+  private turning = false;
+  /** The finger or mouse that moves the scene, and where it was last. */
+  private hand: { x: number; y: number; swipe: Swipe; trail: Trail } | null = null;
+  private wheel = new Swipe();
+  /** Distance the visitor asked for and he has not ridden yet. */
+  private owed = 0;
 
   private width = 1;
   private height = 1;
@@ -160,6 +178,7 @@ export class Ride {
   private constructor({ canvas, content, fonts, calm, night, ...events }: RideOptions) {
     this.canvas = canvas;
     this.calm = calm;
+    this.globe = new Globe(calm);
     this.events = events;
     this.renderer = new THREE.WebGLRenderer({
       canvas,
@@ -178,7 +197,7 @@ export class Ride {
   }
 
   private *build() {
-    const { sunlight, skylight, stage, scene } = this;
+    const { sunlight, skylight, stage, scene, globe } = this;
     sunlight.position.set(-11, R + 17, 15);
     sunlight.target.position.set(0, R - 2, -1);
     sunlight.castShadow = true;
@@ -186,15 +205,8 @@ export class Ride {
     Object.assign(sunlight.shadow.camera, { left: -17, right: 17, top: 13, bottom: -11, near: 2, far: 60 });
     sunlight.shadow.bias = -0.0005;
     sunlight.shadow.normalBias = 0.045;
-    scene.add(
-      stage.world,
-      stage.clouds,
-      skylight,
-      sunlight,
-      sunlight.target,
-      this.heavens.object,
-      this.rider.object,
-    );
+    globe.object.add(stage.world, stage.clouds, this.rider.object);
+    scene.add(globe.object, skylight, sunlight, sunlight.target, this.heavens.object);
     this.rider.object.traverse((o) => {
       if (o instanceof THREE.Mesh) stage.picks.push({ object: o, hit: () => this.rider.jump() });
     });
@@ -226,9 +238,8 @@ export class Ride {
   /** Swoops down to the rider and sets off. */
   start() {
     this.setView(0);
-    if (this.started) return;
     this.started = true;
-    this.setAuto(!this.calm);
+    if (!this.calm) this.setAuto(true);
   }
 
   showPlanet() {
@@ -237,8 +248,10 @@ export class Ride {
 
   /** Rides to a stop, forward or back. */
   go(stop: number) {
-    this.start();
+    if (this.started) this.setView(0);
+    else this.start();
     this.position = this.along * GAP;
+    this.owed = 0;
     this.goal = SPOTS[stop]! * GAP;
     if (this.calm) this.position = this.goal;
     if (SPOTS[stop] === LAST) this.setAuto(false);
@@ -303,10 +316,12 @@ export class Ride {
     this.started = true;
     this.position = stretch * GAP;
     this.velocity = 0;
+    this.owed = 0;
     this.goal = null;
     this.setView(0);
     this.distance = 0;
     this.spin = 0;
+    this.globe.reset();
     this.setAuto(false);
   }
 
@@ -321,6 +336,7 @@ export class Ride {
       velocity: this.velocity,
       facing: this.rider.facing,
       riding: this.auto,
+      turned: this.globe.object.quaternion.angleTo(new THREE.Quaternion()),
       calls,
       triangles,
       quality: this.quality.step,
@@ -340,8 +356,11 @@ export class Ride {
     uTime.value = this.calm ? 0 : t;
     this.move(dt);
     this.lightUp(dt);
+    this.globe.update(dt, !this.distanceGoal);
+    if (this.globe.turning !== this.turning) this.events.onTurning((this.turning = this.globe.turning));
+    this.drift = this.turning ? 0 : lerp(this.drift, 1, 1 - Math.exp(-dt * 0.7));
     const { world, clouds, ticks } = this.stage;
-    if (this.distanceGoal) this.spin -= this.calm ? 0 : dt * 0.06;
+    if (this.distanceGoal) this.spin -= this.calm ? 0 : dt * 0.06 * this.drift;
     else this.spin = lerp(this.spin, Math.round(this.spin / TAU) * TAU, 1 - Math.exp(-dt * 2.6));
     this.distance = lerp(this.distance, this.distanceGoal, 1 - Math.exp(-dt * 2.1));
     // Visitors who asked for less motion get a straight cut instead of a swoop.
@@ -384,7 +403,16 @@ export class Ride {
         this.goal = null;
         this.velocity = 0;
       }
-    } else if (this.auto && this.started && !this.distanceGoal && !this.paused && this.handsOn <= 0) {
+    } else if (this.hand || this.owed) {
+      // A finger moves the road exactly as far as it moves itself. The wheel jumps, so its jumps are evened out.
+      const exact = this.hand || this.calm || Math.abs(this.owed) < 0.002;
+      const most = TOP_SCROLL_SPEED * dt;
+      const step = exact ? this.owed : clamp(this.owed * (1 - Math.exp(-dt * GLIDE)), -most, most);
+      this.owed -= step;
+      this.position += step;
+      this.velocity = dt ? step / dt : 0;
+      return;
+    } else if (this.auto && this.started && !this.distanceGoal && !this.paused) {
       const stop = this.nearestStop;
       const away = Math.abs(along - SPOTS[stop]!) * GAP;
       const speed = this.career.includes(stop) ? lerp(STROLL, CRUISE, smooth(0.7, 3.2, away)) : CRUISE;
@@ -393,9 +421,8 @@ export class Ride {
       if (!this.leaving && fromEnd < 0.12) this.setAuto(false);
       if (this.leaving && fromEnd > 0.6) this.leaving = false;
     } else {
-      this.velocity *= Math.exp(-dt * (this.drag ? 6 : 1.9));
+      this.velocity *= Math.exp(-dt * FRICTION);
     }
-    this.handsOn -= dt;
     this.position += this.velocity * dt;
   }
 
@@ -454,11 +481,20 @@ export class Ride {
     this.events.onPaint(paint);
   }
 
+  /** A phone held upright. The camera stands further back there. */
+  private get tall() {
+    return this.width / this.height < 0.9;
+  }
+
+  /** How much road passes under one pixel at the rider. */
+  private get roadPerPixel() {
+    return (2 * HALF_VIEW * (this.tall ? 29.4 : 24.1)) / this.height;
+  }
+
   private aimCamera(dt: number) {
-    const { camera, width, height } = this;
+    const { camera, width, height, tall } = this;
     this.lean = lerp(this.lean, this.leanGoal, 1 - Math.exp(-dt * 2.5));
     const aspect = width / height;
-    const tall = aspect < 0.9;
     const k = smooth(0, 1, this.distance);
     // On a phone held sideways the card covers the right half, so the rider moves to the middle of the left half.
     if (height <= 500 && aspect >= 1.25)
@@ -521,63 +557,74 @@ export class Ride {
     const { signal } = this.cleanUp;
     this.resizing.observe(canvas);
     document.addEventListener('visibilitychange', () => this.resume(), { signal });
-    canvas.addEventListener('pointerdown', (e) => this.press(e), { signal });
-    canvas.addEventListener('pointermove', (e) => this.pull(e), { signal });
-    canvas.addEventListener('pointerup', (e) => this.letGo(e), { signal });
-    canvas.addEventListener('pointercancel', () => (this.drag = null), { signal });
   }
 
-  /** Scrolling rides, in whichever direction the wheel or fingers move. */
-  scroll(amount: number) {
-    if (!this.started || this.distanceGoal) return false;
-    this.goal = null;
-    this.handsOn = 1.4;
-    this.velocity = clamp(this.velocity + amount * 0.011, -13, 13);
-    return true;
+  /** Leans the camera toward the mouse. */
+  look(x: number) {
+    if (!this.calm) this.leanGoal = this.point(x, 0).x;
   }
 
-  private aim(e: PointerEvent) {
-    const box = this.canvas.getBoundingClientRect();
-    pointer.set(((e.clientX - box.left) / box.width) * 2 - 1, 1 - ((e.clientY - box.top) / box.height) * 2);
-    if (e.pointerType === 'mouse' && !this.calm) this.leanGoal = pointer.x;
+  /** A hand on the scene stops whatever still rolls from the last push. */
+  press() {
+    this.globe.stop();
+    if (this.auto || this.goal !== null) return;
+    this.owed = this.velocity = 0;
   }
 
-  private press(e: PointerEvent) {
-    this.aim(e);
-    this.drag = { x: e.clientX, moved: 0, time: performance.now() };
-    this.canvas.setPointerCapture(e.pointerId);
-  }
-
-  private pull(e: PointerEvent) {
-    this.aim(e);
-    const { drag } = this;
-    if (!drag) return;
-    const dx = e.clientX - drag.x;
-    drag.x = e.clientX;
-    drag.moved += Math.abs(dx);
-    if (drag.moved < 6) return;
+  /** The hand starts to move the scene. Positions are in the window, times are those of the events. */
+  grab(x: number, y: number, time: number) {
+    this.hand = { x, y, swipe: new Swipe(), trail: new Trail(time) };
     this.canvas.style.cursor = 'grabbing';
+    if (this.distanceGoal) this.globe.pull(this.rayAt(x, y), time);
+    else this.takeOver();
+  }
+
+  pull(x: number, y: number, time: number) {
+    const { hand } = this;
+    if (!hand) return;
+    const along = hand.swipe.read(x - hand.x, y - hand.y) * this.roadPerPixel;
+    hand.x = x;
+    hand.y = y;
+    if (this.distanceGoal) return this.globe.pull(this.rayAt(x, y), time);
+    this.goal = null;
+    this.owed += along;
+    hand.trail.add(spare.set(along, 0, 0), time);
+  }
+
+  /** Lets the scene roll on as fast as the hand was going. */
+  letGo(time: number) {
+    const { hand } = this;
+    if (!hand) return;
+    this.hand = null;
+    this.canvas.style.cursor = '';
+    this.globe.letGo(time);
+    if (this.distanceGoal || this.goal !== null) return;
+    this.position += this.owed;
+    this.owed = 0;
+    this.velocity = this.calm ? 0 : clamp(hand.trail.speed(time).x, -TOP_SPEED, TOP_SPEED);
+  }
+
+  /** Scrolling moves the scene the way it would move a page. A fresh scroll may pick a new direction. */
+  scroll(deltaX: number, deltaY: number, fresh: boolean) {
     if (this.distanceGoal) {
-      this.spin -= dx * 0.006;
+      const radius = (this.height / 2) * (R / this.camera.position.z / HALF_VIEW);
+      this.globe.roll(-deltaX / radius, -deltaY / radius);
       return;
     }
-    const u = dx * ((2 * HALF_VIEW * 24) / this.height);
-    const now = performance.now();
-    this.goal = null;
-    this.position += u;
-    const speed = clamp(u / Math.max(0.008, (now - drag.time) / 1000), -14, 14);
-    this.velocity = lerp(this.velocity, speed, 0.3);
-    drag.time = now;
-    this.handsOn = 1.6;
+    this.takeOver();
+    if (fresh) this.wheel = new Swipe();
+    const along = this.wheel.read(-deltaX, -deltaY) * this.roadPerPixel;
+    this.owed = clamp(this.owed + along, -MOST_OWED, MOST_OWED);
   }
 
-  private letGo(e: PointerEvent) {
-    const { drag } = this;
-    this.drag = null;
-    this.canvas.style.cursor = '';
-    if (!drag || drag.moved >= 6) return;
-    this.aim(e);
-    raycaster.setFromCamera(pointer, this.camera);
+  /** The visitor rides now. The autopilot would only pull him away from what they are looking at. */
+  private takeOver() {
+    this.goal = null;
+    this.setAuto(false);
+  }
+
+  tap(x: number, y: number) {
+    this.rayAt(x, y);
     const { picks } = this.stage;
     const [first] = raycaster.intersectObjects(
       picks.map((p) => p.object),
@@ -589,6 +636,16 @@ export class Ride {
     if (typeof field === 'string') this.events.onSign?.(field);
     if (!this.distanceGoal) pick.hit();
     else if (pick.stretch !== undefined) this.go(stopAtStretch(pick.stretch));
+  }
+
+  private point(x: number, y: number) {
+    const box = this.canvas.getBoundingClientRect();
+    return pointer.set(((x - box.left) / box.width) * 2 - 1, 1 - ((y - box.top) / box.height) * 2);
+  }
+
+  private rayAt(x: number, y: number) {
+    raycaster.setFromCamera(this.point(x, y), this.camera);
+    return raycaster.ray;
   }
 }
 

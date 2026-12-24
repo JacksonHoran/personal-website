@@ -1,0 +1,124 @@
+import * as THREE from 'three';
+import { Trail } from './hands';
+import { smooth, vec } from './math';
+import { R } from './planet';
+
+/** Beyond this part of the radius a grip slides toward the rim. On the bare sphere it would jump there. */
+const EDGE = 0.9;
+const EDGE_DEPTH = Math.sqrt(1 - EDGE ** 2);
+const FASTEST = 6;
+/** How quickly a push wears off, how quickly scrolling is caught up with, and how quickly it stands up again. */
+const FRICTION = 1.9;
+const GLIDE = 12;
+const RIGHTING = 2.6;
+/** Slower than this, in turns of one radian per second, nobody sees it move. */
+const STILL = 0.12;
+
+/**
+ * The planet as something to hold. The spot under the finger stays under the finger, so a swipe across the
+ * middle rolls the planet that way, and a swipe round the edge or in the sky beside it turns it like a dial.
+ */
+export class Globe {
+  /** Everything that turns with the planet. */
+  readonly object = new THREE.Group();
+  /** The spot being held, as a direction from the center. */
+  private grip: THREE.Vector3 | null = null;
+  private trail: Trail | null = null;
+  /** The axis to turn around. Its length is the speed, in radians per second. */
+  private readonly push = vec();
+  /** Turns asked for by the wheel and not made yet. */
+  private readonly owed = vec();
+
+  constructor(private readonly calm: boolean) {}
+
+  get held() {
+    return this.grip !== null;
+  }
+
+  /** Whether the visitor's last move is still being carried out. */
+  get turning() {
+    return this.held || this.push.length() > STILL || this.owed.length() > STILL / GLIDE;
+  }
+
+  /** Stops it under a finger. */
+  stop() {
+    this.push.set(0, 0, 0);
+    this.owed.set(0, 0, 0);
+  }
+
+  /** Follows the finger. The first call takes hold. */
+  pull(ray: THREE.Ray, time: number) {
+    const spot = gripAt(ray);
+    if (!this.grip || !this.trail) {
+      this.stop();
+      this.trail = new Trail(time);
+    } else {
+      const turn = this.grip.clone().cross(spot);
+      turn.setLength(this.grip.angleTo(spot));
+      this.turn(turn);
+      this.trail.add(turn, time);
+    }
+    this.grip = spot;
+  }
+
+  letGo(time: number) {
+    if (this.trail && !this.calm) this.push.copy(this.trail.speed(time)).clampLength(0, FASTEST);
+    this.grip = this.trail = null;
+  }
+
+  /** Rolls the side facing the viewer by a distance, in planet radii to the right and down. */
+  roll(right: number, down: number) {
+    this.push.set(0, 0, 0);
+    this.owed.x += down;
+    this.owed.y += right;
+  }
+
+  /** Puts it upright at once. */
+  reset() {
+    this.stop();
+    this.grip = this.trail = null;
+    this.object.quaternion.identity();
+  }
+
+  /** Upright, the road runs over the top, which is where the ride needs it. */
+  update(dt: number, upright: boolean) {
+    if (upright) {
+      if (this.calm) return this.reset();
+      this.stop();
+      this.grip = this.trail = null;
+      this.object.quaternion.slerp(UPRIGHT, 1 - Math.exp(-dt * RIGHTING));
+      return;
+    }
+    const step = spare.copy(this.owed).multiplyScalar(this.calm ? 1 : 1 - Math.exp(-dt * GLIDE));
+    this.owed.sub(step);
+    this.turn(step.addScaledVector(this.push, dt));
+    this.push.multiplyScalar(Math.exp(-dt * FRICTION));
+  }
+
+  /** Turns around an axis, as far as the axis is long. */
+  private turn(by: THREE.Vector3) {
+    const angle = by.length();
+    if (angle < 1e-6) return;
+    const { quaternion } = this.object;
+    quaternion.premultiply(turned.setFromAxisAngle(axis.copy(by).divideScalar(angle), angle)).normalize();
+  }
+}
+
+/** The spot on the planet under a ray from the camera. Beside the planet it is the nearest part of the rim. */
+export function gripAt(ray: THREE.Ray) {
+  const spot = ray.closestPointToPoint(CENTER, vec()).divideScalar(R);
+  const out = spot.length();
+  const depth = out < EDGE ? Math.sqrt(1 - out ** 2) : Math.max(0, (1 - EDGE * out) / EDGE_DEPTH);
+  spot.addScaledVector(ray.direction, -depth);
+  // Beside the planet the finger turns a dial that faces the viewer. Any lean would make the planet wobble.
+  const viewer = axis.copy(ray.origin).normalize();
+  const beside = smooth(EDGE, 1 / EDGE, out);
+  return spot.addScaledVector(viewer, -beside * spot.dot(viewer)).normalize();
+}
+
+const CENTER = vec();
+const UPRIGHT = new THREE.Quaternion();
+// Scratch objects, reused every frame.
+const turned = new THREE.Quaternion();
+const axis = vec();
+const spare = vec();

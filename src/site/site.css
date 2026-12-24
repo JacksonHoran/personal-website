@@ -3,6 +3,8 @@
   position: fixed;
   inset: 0;
   overflow: hidden;
+  /* Swipes belong to the ride, wherever they start (see use-hands.ts). Two fingers still enlarge the words. */
+  touch-action: pinch-zoom;
 }
 .sky,
 .ride canvas {
@@ -106,6 +108,18 @@
   );
   transform: translate(-50%, -50%);
 }
+/* The words step aside while someone turns the planet, and come back once it rests. */
+.intro h1,
+.intro p,
+.intro::before {
+  transition: opacity 0.5s 0.4s;
+}
+.intro.turning h1,
+.intro.turning p,
+.intro.turning::before {
+  opacity: 0;
+  transition: opacity 0.2s;
+}
 .intro.off {
   opacity: 0;
   visibility: hidden;
@@ -201,6 +215,7 @@
   padding: 18px 22px 20px;
   overflow-y: auto;
   overscroll-behavior: contain;
+  touch-action: pinch-zoom;
   border-radius: 14px;
   background: var(--paper);
   pointer-events: auto;
@@ -213,6 +228,10 @@
   opacity: 0;
   visibility: hidden;
   transform: translateY(16px);
+}
+/* There is more in it than fits, so upright swipes scroll the card and sideways ones still ride. */
+.card[data-tall] {
+  touch-action: pan-y pinch-zoom;
 }
 .card h2 {
   font-size: 27px;
