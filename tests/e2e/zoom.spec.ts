@@ -76,16 +76,52 @@ test.describe('with two fingers', () => {
     await expect(ride(page)).toHaveClass(/from-space/);
   });
 
-  test('close by, the big name makes room and the small one leads back out', async ({ page }) => {
+  test('the page shows one set of buttons for the whole planet and another one close by', async ({
+    page,
+  }) => {
     await openWithoutPicture(page);
-    await expect(page.locator('.who')).toBeHidden();
-    await button(page, site.ui.zoomIn).tap();
-    await expect(page.locator('.intro h1')).toBeHidden();
-    await expect(page.locator('.intro .actions .start')).toBeVisible();
-    await page.locator('.who').tap();
-    await expect(page.locator('.intro h1')).toBeVisible();
-    await expect(page.locator('.who')).toBeHidden();
+    const wide = page.locator('.intro h1, .intro .actions .start, .intro .actions .btn');
+    const near = page.locator('.begin, .zoom');
+    const opacities = (parts: typeof wide) =>
+      parts.evaluateAll((all) => all.map((el) => (el.checkVisibility({ opacityProperty: true }) ? 1 : 0)));
+    await expect.poll(() => opacities(wide)).toEqual([1, 1, 1]);
+    await expect.poll(() => opacities(near)).toEqual([0, 0]);
+
+    const spot = await middle(page);
+    const cdp = await page.context().newCDPSession(page);
+    await touch(cdp, 'touchStart', around(spot, 80)[0]);
+    await touch(cdp, 'touchStart', ...around(spot, 80));
+    for (let d = 90; d <= 200; d += 10) await touch(cdp, 'touchMove', ...around(spot, d));
+    await touch(cdp, 'touchEnd');
+    await expect.poll(() => opacities(wide)).toEqual([0, 0, 0]);
+    await expect.poll(() => opacities(near)).toEqual([1, 1]);
+    // Everything at the top fits next to each other, also on the narrowest phone.
+    for (const width of [390, 360, 320]) {
+      await page.setViewportSize({ width, height: 700 });
+      const boxes = await page.locator('.site-header > :not(.copied)').evaluateAll((all) =>
+        all
+          .map((el) => el.getBoundingClientRect())
+          .filter((b) => b.width)
+          .map((b) => [b.left, b.right]),
+      );
+      expect(boxes[0]![0]).toBeGreaterThanOrEqual(0);
+      expect(boxes.at(-1)![1]).toBeLessThanOrEqual(width);
+      for (let i = 1; i < boxes.length; i++) expect(boxes[i]![0]).toBeGreaterThanOrEqual(boxes[i - 1]![1]!);
+      const lines = await page.locator('.begin').evaluate((el) => {
+        const words = document.createRange();
+        words.selectNodeContents(el);
+        return new Set([...words.getClientRects()].map((r) => Math.round(r.top))).size;
+      });
+      expect(lines, `the start button at ${width}`).toBe(1);
+    }
+
+    // One tap too many must not reach whatever lies under the button.
+    const away = (await button(page, site.ui.zoomOut).boundingBox())!;
+    for (let i = 0; i < 5; i++) await page.touchscreen.tap(away.x + away.width / 2, away.y + away.height / 2);
+    await expect.poll(() => opacities(wide)).toEqual([1, 1, 1]);
+    await expect.poll(() => opacities(near)).toEqual([0, 0]);
     await expect.poll(() => zoomOf(page)).toBe(0);
+    await expect(ride(page)).toHaveClass(/from-space/);
   });
 });
 
@@ -93,7 +129,13 @@ test('the buttons go from one end to the other, with the keyboard too', async ({
   await openWithoutPicture(page);
   const [closer, away] = [button(page, site.ui.zoomIn), button(page, site.ui.zoomOut)];
   await expect(away).toHaveAttribute('aria-disabled', 'true');
-  await closer.focus();
+  // Nobody sees them yet, but the keyboard finds them and brings them up.
+  const shown = () => page.locator('.zoom').evaluate((el) => getComputedStyle(el).opacity);
+  expect(await shown()).toBe('0');
+  await page.locator('.intro .actions .btn').focus();
+  await page.keyboard.press('Tab');
+  await expect(closer).toBeFocused();
+  await expect.poll(shown).toBe('1');
   for (let i = 0; i < 5; i++) await page.keyboard.press('Enter');
   await expect(closer).toHaveAttribute('aria-disabled', 'true');
   await expect(closer).toBeFocused();
@@ -115,10 +157,12 @@ test('the buttons go from one end to the other, with the keyboard too', async ({
 
 test('setting off from close by ends up on the road like any other start', async ({ page }) => {
   await openWithoutPicture(page);
-  for (let i = 0; i < 3; i++) await button(page, site.ui.zoomIn).click();
+  for (let i = 0; i < 3; i++) await button(page, site.ui.zoomIn).press('Enter');
   await expect.poll(() => zoomOf(page)).toBeGreaterThan(0.8);
-  await page.locator('button.start').click();
+  // The name takes the place of this button. A double click has to be over by then.
+  await page.locator('.begin').dblclick({ delay: 60 });
   await atStop(page, 'boston');
+  await expect(page.locator('.who')).toBeVisible();
   await expect(ride(page)).not.toHaveClass(/zoomed/);
   await expect.poll(async () => (await info(page)).turned).toBeLessThan(0.01);
   await expect.poll(() => zoomOf(page), { timeout: 10_000 }).toBe(0);
@@ -152,7 +196,7 @@ test('a pinch on a trackpad zooms the planet, and on the road it is left to the 
   for (let i = 0; i < 4; i++) await pinch(-20);
   await expect.poll(() => zoomOf(page)).toBeGreaterThan(0.4);
   expect(apart(await under(page, spot), held)).toBeLessThan(0.05);
-  await page.locator('button.start').click();
+  await page.locator('.begin').click();
   expect(await pinch(-20)).toBe(true);
 });
 

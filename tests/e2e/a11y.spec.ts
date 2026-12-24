@@ -18,7 +18,11 @@ test('the résumé page', async ({ page }) => {
 test('the opening view, a stop and the résumé panel', async ({ page }) => {
   await openRide(page);
   await check(page);
-  await page.locator('button.start').click();
+  await page.getByRole('button', { name: site.ui.zoomIn }).press('Enter');
+  await expect(page.locator('.begin')).toBeVisible();
+  await page.waitForTimeout(500);
+  await check(page);
+  await page.locator('.begin').click();
   for (const [id, at] of [
     ['medway', 2],
     ['skills', 12],

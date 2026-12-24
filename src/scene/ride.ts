@@ -506,7 +506,9 @@ export class Ride {
   /** Brings the camera closer, or further away, a little in every frame. */
   private zoomIn(dt: number) {
     const { zoomGoal, zoomSpot, zoomSight } = this;
-    const zoom = zoomGoal < 0.03 ? 'whole' : zoomGoal > 0.97 ? 'closest' : 'closer';
+    // On the way out the page waits for the camera, so nothing it hides or shows gets in the way.
+    const whole = Math.max(this.zoom, zoomGoal) < 0.03;
+    const zoom = whole ? 'whole' : zoomGoal > 0.97 ? 'closest' : 'closer';
     if (zoom !== this.announcedZoom) this.events.onZoom((this.announcedZoom = zoom));
     if (this.zoom === zoomGoal) return;
     const before = zoomSpot && this.groundAt(zoomSpot);
