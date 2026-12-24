@@ -271,7 +271,7 @@
     },
     {
       "id": "airport",
-      "visible": true,
+      "visible": false,
       "banner": "Ready for takeoff",
       "sky": {
         "top": "#6fcbe6",
