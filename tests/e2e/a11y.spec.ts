@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import site from '../../content/site.json' with { type: 'json' };
 import { atStop, openRide, standAt, startRide } from '../support/ride';
 
 const RULES = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
@@ -59,10 +60,10 @@ test('the whole site works from the keyboard', async ({ page }) => {
     reached.add(focused.name);
   }
   for (const name of [
-    'Résumé',
-    'LinkedIn',
-    'Email',
-    'Whole planet',
+    site.ui.resume,
+    site.ui.linkedin,
+    site.ui.email,
+    site.ui.map,
     'Ride to Education',
     "Ride to What's next",
   ])

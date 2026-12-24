@@ -275,7 +275,7 @@ function Workspace({ initial, local, signOut }: Props) {
   const tools: EditorTools = {
     draft,
     problems,
-    edit: (path, value) => dispatch({ type: 'set', path, value, time: now() }),
+    edit: (path, value, alone) => dispatch({ type: 'set', path, value, time: now(), alone }),
     focus(path) {
       const view = viewOf(path);
       if (view) show(view);

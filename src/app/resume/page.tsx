@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { headers } from 'next/headers';
-import { publicContent } from '@/content/view';
+import { publicContent, resumePdf } from '@/content/view';
 import { loadContent } from '@/server/content';
 import { ResumeBody } from '@/site/Resume';
 
@@ -20,11 +20,9 @@ export default async function ResumePage() {
         <Link className="btn" href="/" prefetch={false}>
           {content.ui.backToRide}
         </Link>
-        {content.resume.pdf && (
-          <a className="btn dark" href={content.resume.pdf} download>
-            {content.ui.downloadPdf}
-          </a>
-        )}
+        <a className="btn dark" href={resumePdf(content.resume)} download>
+          {content.ui.downloadPdf}
+        </a>
       </nav>
       <ResumeBody content={content} />
     </main>

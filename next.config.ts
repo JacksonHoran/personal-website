@@ -16,6 +16,10 @@ const config: NextConfig = {
   devIndicators: false,
   // Without these, the development server adds files for AI tools to this folder.
   agentRules: false,
+  // The editor makes PDFs on request, and reads the fonts for them from disk.
+  outputFileTracingIncludes: {
+    '/api/edit/resume-pdf': ['./src/fonts/*.woff', './src/fonts/dejavu-sans.ttf'],
+  },
   experimental: { authInterrupts: true, agentUpgrade: false },
   headers: async () => [
     { source: '/:path*', headers: securityHeaders },

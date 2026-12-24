@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 import type { SiteContent } from '@/content/schema';
+import { resumePdf } from '@/content/view';
 import { useFile, useMark } from './edit-context';
 import { ResumeBody } from './Resume';
 
@@ -41,13 +42,11 @@ export function ResumeDialog({ content, open, onClose }: Props) {
           </svg>
         </button>
         <ResumeBody content={content} />
-        {resume.pdf && (
-          <p className="actions">
-            <a className="btn dark" href={file(resume.pdf)} download {...mark('ui.downloadPdf')}>
-              {ui.downloadPdf}
-            </a>
-          </p>
-        )}
+        <p className="actions">
+          <a className="btn dark" href={file(resumePdf(resume))} download {...mark('ui.downloadPdf')}>
+            {ui.downloadPdf}
+          </a>
+        </p>
       </div>
     </dialog>
   );

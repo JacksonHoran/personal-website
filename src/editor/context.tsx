@@ -7,7 +7,8 @@ import type { PreparedFile } from './prepare-file';
 
 export interface EditorTools {
   draft: SiteContent;
-  edit(path: string, value: unknown): void;
+  /** Changes a field. A change that stands alone is its own step for undo. */
+  edit(path: string, value: unknown, alone?: boolean): void;
   /** What is wrong with each field, by its address. */
   problems: Map<string, string>;
   /** A field got the keyboard, so the preview should show it. */
@@ -33,7 +34,7 @@ export function useField<T>(path: string) {
   return {
     value: getAt(draft, path) as T | undefined,
     problem: problems.get(path),
-    set: (value: T | undefined) => edit(path, value),
+    set: (value: T | undefined, alone?: boolean) => edit(path, value, alone),
     onFocus: () => focus(path),
   };
 }

@@ -4,6 +4,7 @@ import type { MouseEvent } from 'react';
 import type { SiteContent } from '@/content/schema';
 import { filled, isCareerStop } from '@/content/view';
 import { useFile, useMark } from './edit-context';
+import { RichText } from './RichText';
 
 interface Props {
   content: SiteContent;
@@ -27,12 +28,12 @@ export function CardView({ content, stop, onResume }: Props) {
       <h2 {...mark(`${field}.heading`)}>{card.heading}</h2>
       {filled(card.organization) && (
         <p className="organization" {...mark(`${field}.organization`)}>
-          {card.organization}
+          <RichText text={card.organization} />
         </p>
       )}
       {filled(card.dates) && (
         <p className="when" {...mark(`${field}.dates`)}>
-          {card.dates}
+          <RichText text={card.dates} />
         </p>
       )}
       {stats.length > 0 && (
@@ -47,7 +48,7 @@ export function CardView({ content, stop, onResume }: Props) {
       )}
       {filled(card.body) && (
         <p className="body" {...mark(`${field}.body`)}>
-          {card.body}
+          <RichText text={card.body} />
         </p>
       )}
       {card.list && card.list.length > 0 && (
@@ -55,7 +56,9 @@ export function CardView({ content, stop, onResume }: Props) {
           {card.list.map((row, i) => (
             <li key={i}>
               <b {...mark(`${field}.list.${i}.label`)}>{row.label}</b>
-              <span {...mark(`${field}.list.${i}.text`)}>{row.text}</span>
+              <span {...mark(`${field}.list.${i}.text`)}>
+                <RichText text={row.text} />
+              </span>
             </li>
           ))}
         </ul>

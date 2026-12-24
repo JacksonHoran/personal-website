@@ -14,17 +14,26 @@ export class EditorError extends Error {
   }
 }
 
-async function call<T>(path: string, init?: RequestInit): Promise<T> {
+async function ask(path: string, init?: RequestInit): Promise<Response> {
   const response = await fetch(`/api/edit/${path}`, init).catch(() => {
     throw new EditorError('The site cannot be reached. Check your internet connection and try again.');
   });
-  const body = (await response.json().catch(() => ({}))) as T & { error?: string; current?: Published };
-  if (response.ok) return body;
-  throw new EditorError(
-    body.error ?? 'Something went wrong on the site. Try again in a minute.',
-    body.current,
-  );
+  if (response.ok) return response;
+  const { error, current } = (await response.json().catch(() => ({}))) as {
+    error?: string;
+    current?: Published;
+  };
+  throw new EditorError(error ?? 'Something went wrong on the site. Try again in a minute.', current);
 }
+
+const call = async <T>(path: string, init?: RequestInit) =>
+  (await (await ask(path, init)).json().catch(() => ({}))) as T;
+
+const asJson = (body: unknown): RequestInit => ({
+  method: 'POST',
+  headers: { 'content-type': 'application/json' },
+  body: JSON.stringify(body),
+});
 
 type Receipt = StoredUpload & { receipt: string };
 
@@ -36,11 +45,11 @@ export const uploadFile = (path: string, file: Blob) =>
   });
 
 export const publish = (content: SiteContent, base: string, uploads: Receipt[]) =>
-  call<{ version: string }>('publish', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ content, base, uploads }),
-  });
+  call<{ version: string }>('publish', asJson({ content, base, uploads }));
+
+/** Makes a PDF of the draft, without publishing it. */
+export const makeResumePdf = async ({ person, ui, resume }: SiteContent) =>
+  (await ask('resume-pdf', asJson({ person, ui, resume }))).blob();
 
 export const readHistory = () => call<HistoryEntry[]>('history');
 export const readOldVersion = (id: string) => call<Published>(`history/${id}`);

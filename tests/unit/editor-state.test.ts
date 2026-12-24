@@ -24,6 +24,14 @@ test('a burst of typing undoes in one step, and a pause starts a new one', () =>
   expect(again.draft.person.name).toBe('ABCD');
 });
 
+test('a change that stands alone is its own step, even in the middle of typing', () => {
+  const bold: EditorAction = { type: 'set', path: 'person.name', value: '**AB**', time: 300, alone: true };
+  const typed = run(type('A', 0), type('AB', 200), bold, type('**ABC**', 400));
+  const once = editorReducer(typed, { type: 'undo' });
+  expect(once.draft.person.name).toBe('**AB**');
+  expect(editorReducer(once, { type: 'undo' }).draft.person.name).toBe('AB');
+});
+
 test('typing in another field is a separate step', () => {
   const typed = run(type('A', 0), type('B', 100, 'person.tagline'));
   const undone = editorReducer(typed, { type: 'undo' });

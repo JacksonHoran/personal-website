@@ -1,7 +1,10 @@
+import { plainText } from '@/content/rich-text';
 import type { Entry } from '@/content/schema';
 import { useEditor } from '../context';
+import { ExportPdf } from '../ExportPdf';
 import { Group, Switch, TextField } from '../fields';
 import { ListField } from '../ListField';
+import { StyledField } from '../StyledField';
 
 const SECTIONS = [
   ['education', 'Education', 'education entry'],
@@ -16,6 +19,7 @@ export function ResumeSection() {
   const { draft, open } = useEditor();
   return (
     <>
+      <ExportPdf />
       {SECTIONS.map(([key, title, item]) => (
         <Group key={key} title={title}>
           <ListField path={`resume.${key}`} item={item} blank={NEW_ENTRY}>
@@ -29,12 +33,12 @@ export function ResumeSection() {
         </ListField>
       </Group>
       <Group title="Interests">
-        <TextField path="resume.interests" label="Interests, in one line" long />
+        <StyledField path="resume.interests" label="Interests, in one line" long />
       </Group>
       <p className="hint">
-        Section headings are under Buttons and labels. The PDF is under Files.{' '}
+        Section headings are under Buttons and labels. To give visitors a PDF of your own, go to Files.{' '}
         <button type="button" className="plain" onClick={() => open('resume.pdf')}>
-          Go to the PDF
+          Go to Files
         </button>
       </p>
     </>
@@ -46,15 +50,15 @@ function EntryForm({ path, entry }: { path: string; entry: Entry }) {
     <details>
       <summary>
         <b>{entry.title || 'New entry'}</b>
-        <small>{entry.visible ? entry.organization : 'Hidden'}</small>
+        <small>{entry.visible ? plainText(entry.organization) : 'Hidden'}</small>
       </summary>
       <Switch path={`${path}.visible`} label="Show on the résumé" />
       <TextField path={`${path}.title`} />
-      <TextField path={`${path}.organization`} label="Organization and place" />
-      <TextField path={`${path}.dates`} optional />
+      <StyledField path={`${path}.organization`} label="Organization and place" />
+      <StyledField path={`${path}.dates`} optional />
       <h4>Bullets</h4>
       <ListField path={`${path}.bullets`} item="bullet" blank="" max={15}>
-        {(bullet, i) => <TextField path={bullet} label={`Bullet ${i + 1}`} long />}
+        {(bullet, i) => <StyledField path={bullet} label={`Bullet ${i + 1}`} long />}
       </ListField>
     </details>
   );

@@ -7,7 +7,7 @@ import { MAX_UPLOAD_TEXT } from '@/content/uploads';
 import { fieldId, useEditor, useField } from './context';
 import { prepareImage, preparePdf, type PreparedFile } from './prepare-file';
 
-interface FieldProps {
+export interface FieldProps {
   path: string;
   label?: string;
   hint?: string;
@@ -48,7 +48,7 @@ export function TextField({ path, label = fieldName(path), hint, optional, long,
   );
 }
 
-function Note({ id, problem, hint }: { id: string; problem?: string; hint?: string }) {
+export function Note({ id, problem, hint }: { id: string; problem?: string; hint?: string }) {
   if (problem)
     return (
       <p className="problem" id={id}>

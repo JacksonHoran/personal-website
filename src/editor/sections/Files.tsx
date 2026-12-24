@@ -12,7 +12,10 @@ export function Files() {
   const project = draft.stops.findIndex((stop) => stop.id === 'pennygate');
   return (
     <>
-      <Group title="Résumé PDF" note="The Download PDF button appears once there is a file here.">
+      <Group
+        title="Résumé PDF"
+        note="The site makes a PDF of your résumé by itself, so you can leave this empty. A file here replaces it for visitors, and does not change when you edit your résumé."
+      >
         <PdfField path="resume.pdf" />
       </Group>
       <Group title="Images on cards" note="Each image belongs to a card, so it is chosen on that card.">

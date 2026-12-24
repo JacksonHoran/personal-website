@@ -19,7 +19,8 @@ export interface EditorState {
 }
 
 export type EditorAction =
-  | { type: 'set'; path: string; value: unknown; time: number }
+  /** A change on its own never joins a burst of typing. */
+  | { type: 'set'; path: string; value: unknown; time: number; alone?: boolean }
   | { type: 'undo' }
   | { type: 'redo' }
   /** Replaces the whole draft, for example with an older version. It can be undone. */
@@ -41,14 +42,14 @@ export const startEditing = (base: Published, draft = base.content): EditorState
 export function editorReducer(state: EditorState, action: EditorAction): EditorState {
   switch (action.type) {
     case 'set': {
-      const { path, value, time } = action;
+      const { path, value, time, alone } = action;
       if (same(getAt(state.draft, path), value)) return state;
       const draft = setAt(state.draft, path, value);
       const { typing } = state;
       const sameBurst =
-        typeof value === 'string' && typing?.path === path && time - typing.time < TYPING_PAUSE_MS;
+        !alone && typeof value === 'string' && typing?.path === path && time - typing.time < TYPING_PAUSE_MS;
       const past = sameBurst ? state.past : remember(state);
-      return { ...state, draft, past, future: [], typing: { path, time } };
+      return { ...state, draft, past, future: [], typing: alone ? null : { path, time } };
     }
     case 'undo': {
       const draft = state.past.at(-1);

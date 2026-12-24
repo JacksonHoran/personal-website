@@ -12,6 +12,7 @@ const ENDPOINTS = [
   ['GET', `/api/edit/history/${VERSION}`],
   ['GET', '/api/edit/live'],
   ['POST', '/api/edit/publish'],
+  ['POST', '/api/edit/resume-pdf'],
   ['POST', '/api/edit/uploads?path=/uploads/a-0123456789.png'],
 ] as const;
 

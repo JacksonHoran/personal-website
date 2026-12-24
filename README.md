@@ -38,12 +38,24 @@ Saving on your computer does not change the live site. To change the live site, 
 The fields are on the left. The real site is on the right and changes as you type.
 
 - **Find a field.** Click any word, card or sign on the site, and its field opens on the left.
+- **Bold, italic and underline.** Select words in a bullet, a card paragraph or another longer field, then press **B**, **I** or **U** above it. `Cmd` with `B`, `I` or `U` works too. You can also type the marks yourself: `**bold**`, `*italic*` and `__underlined__`. To show a mark as an ordinary character, put a backslash in front of it: `\*`.
 - **Undo.** Use the arrows at the top, or `Cmd` and `Z`.
 - **Hide something.** Each stop and each résumé entry has a switch. Hidden stops keep their landmark but lose their words. Visitors cannot find hidden text, even in the page's source.
 - **Your draft is safe.** It stays in this browser, even if you close the tab. It does not follow you to another browser or computer.
 - **Make it live.** Press **Review and publish**, read the list of changes, then press **Publish**. It takes about one to two minutes. The window tells you when visitors can see it.
 
 If the site changed somewhere else since you started, the editor shows both versions and asks which one to keep. It never overwrites anything quietly.
+
+### Your résumé as a PDF
+
+The site makes the PDF by itself, from the same words as the résumé page. There is nothing to upload.
+
+- **Visitors** press **Download PDF** on the résumé. The file is also at `/resume.pdf`, where it opens in the browser.
+- **You** can press **Download as PDF** at the top of the **Résumé** section in the editor. That one has your draft in it, even before you publish.
+
+The text gets up to 8% smaller if that keeps the résumé on one page. Emoji are left out, because the PDF has no font for them.
+
+If you would rather give visitors a PDF you made elsewhere, upload it under **Files**. It replaces the one the site makes, and it does not change when you edit your résumé.
 
 > **Before you upload a résumé PDF:** if the PDF has your phone number or street address on it, everyone will be able to see them. Upload a copy without them.
 
@@ -168,6 +180,7 @@ The browser tests use a stand-in for GitHub on your own computer. They never tou
 
 - `content/site.json` holds every word. `src/content/schema.ts` says what it may contain.
 - `src/scene` is the 3D ride. `src/site` is everything around it. `src/app` is the pages.
+- `src/content/rich-text.ts` reads and writes the marks for bold, italic and underline. `src/server/resume-pdf.tsx` draws the PDF.
 - `src/editor` is the editor. `src/server` is sign-in, permissions and saving.
 - `docs/comparison` shows every stop next to the prototype. `node scripts/compare.mjs` makes the pictures again.
 - `.env.example` explains every setting.

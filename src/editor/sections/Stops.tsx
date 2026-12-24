@@ -5,6 +5,7 @@ import { filled } from '@/content/view';
 import { fieldId, useEditor } from '../context';
 import { CardImageField, ColorField, Group, Switch, TextField } from '../fields';
 import { ListField } from '../ListField';
+import { StyledField } from '../StyledField';
 
 interface Props {
   /** The stop being edited, or null for the list of all of them. */
@@ -104,9 +105,9 @@ function CardForm({ at, timeline }: { at: string; timeline: string }) {
       <Group title="Card">
         <TextField path={`${at}.heading`} />
         <TextField path={timeline} label="Name on the timeline" optional />
-        <TextField path={`${at}.organization`} optional />
-        <TextField path={`${at}.dates`} optional />
-        <TextField path={`${at}.body`} optional long />
+        <StyledField path={`${at}.organization`} optional />
+        <StyledField path={`${at}.dates`} optional />
+        <StyledField path={`${at}.body`} optional long />
         <Switch path={`${at}.contact`} label="Show the email and résumé buttons" />
       </Group>
       <Group title="Stats" note="Up to three large numbers.">
@@ -124,7 +125,7 @@ function CardForm({ at, timeline }: { at: string; timeline: string }) {
           {(path) => (
             <>
               <TextField path={`${path}.label`} label="Label" />
-              <TextField path={`${path}.text`} label="Text" />
+              <StyledField path={`${path}.text`} label="Text" />
             </>
           )}
         </ListField>

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { DAYLIGHT_LUMINANCE, HEX, luminance } from './color';
+import { plainText } from './rich-text';
 import { STOP_IDS } from './stops';
 
 export const SCHEMA_VERSION = 1;
@@ -68,12 +69,14 @@ const CONTROL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/;
 // A North American phone number in any common spelling.
 const PHONE = /(?:\+?1[ .-]?)?\(?\b\d{3}\)?[ .-]?\d{3}[ .-]\d{4}\b/;
 
-const text = (max: number) =>
+const text = (max: number, read = (typed: string) => typed) =>
   z
     .string()
     .max(max, `Keep this under ${max} characters`)
     .refine((s) => !CONTROL.test(s), 'This contains characters that cannot be shown')
-    .refine((s) => !PHONE.test(s), 'This looks like a phone number. Phone numbers stay off the site');
+    .refine((s) => !PHONE.test(read(s)), 'This looks like a phone number. Phone numbers stay off the site');
+/** Text that may be bold, italic or underlined. It is checked the way a visitor reads it, without the marks. */
+const styled = (max: number) => text(max, plainText);
 const needed = (max: number) => text(max).refine((s) => s.trim() !== '', 'This cannot be empty');
 
 const protocolOf = (value: string) => (URL.canParse(value) ? new URL(value).protocol : null);
@@ -101,15 +104,15 @@ const daylight = color.refine(
 
 const card = z.strictObject({
   heading: needed(80),
-  organization: text(120).optional(),
-  dates: text(60).optional(),
-  body: text(600).optional(),
+  organization: styled(120).optional(),
+  dates: styled(60).optional(),
+  body: styled(600).optional(),
   stats: z
     .array(z.strictObject({ value: needed(14), label: text(60) }))
     .max(3, 'A card fits three stats')
     .optional(),
   list: z
-    .array(z.strictObject({ label: needed(30), text: text(160) }))
+    .array(z.strictObject({ label: needed(30), text: styled(160) }))
     .max(6, 'A card fits six list rows')
     .optional(),
   image: z.strictObject({ src: imagePath, alt: needed(200) }).optional(),
@@ -132,9 +135,9 @@ const stop = z.strictObject({
 
 const entry = z.strictObject({
   title: needed(120),
-  organization: text(160),
-  dates: text(80).optional(),
-  bullets: z.array(text(500)).max(15, 'An entry fits fifteen bullets'),
+  organization: styled(160),
+  dates: styled(80).optional(),
+  bullets: z.array(styled(500)).max(15, 'An entry fits fifteen bullets'),
   visible: z.boolean(),
 });
 const entries = z.array(entry).max(20, 'A section fits twenty entries');
@@ -178,7 +181,7 @@ export const siteSchema = z.strictObject({
     projects: entries,
     leadership: entries,
     skills: z.array(text(60)).max(60),
-    interests: text(300),
+    interests: styled(300),
     pdf: z.string().regex(PDF_PATH, 'Choose an uploaded PDF').optional(),
   }),
 });
