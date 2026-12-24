@@ -36,6 +36,8 @@ interface Props {
 
 /** The time a card takes to leave before the next one enters. It matches the CSS. */
 const SWAP_MS = 380;
+/** Longer than the pause within a double click. */
+const LANDING_MS = 600;
 /** The time the planet takes to appear. It matches the CSS. */
 const APPEAR_MS = 600;
 
@@ -70,6 +72,8 @@ export function Site({ content, onReady, onSign }: Props) {
   });
   const shown = useDelayed(stop, SWAP_MS);
   const appeared = useDelayed(state, APPEAR_MS) === 'ready';
+  // The name and a start button share one spot. The second half of a double click must not go back out.
+  const wasInSpace = useDelayed(fromSpace, LANDING_MS);
 
   useEffect(() => {
     if (state === 'loading') return;
@@ -147,6 +151,7 @@ export function Site({ content, onReady, onSign }: Props) {
 
   // He has a stop as soon as he has set off once.
   const started = stop !== null;
+  const setOff = started ? 'keepRiding' : 'start';
   const here = shown === null ? undefined : stops[shown];
   const arrived = shown === stop && !fromSpace;
   const banner = here?.visible ? (here.banner ?? '') : '';
@@ -195,7 +200,6 @@ export function Site({ content, onReady, onSign }: Props) {
         <div ref={planet} className="planet">
           {!appeared && <div className="ocean" />}
         </div>
-        <ZoomButtons ui={ui} zoom={zoom} onZoom={(times) => ride.current?.zoomBy(times)} />
         <Hint
           ui={ui}
           ride={ride}
@@ -207,20 +211,27 @@ export function Site({ content, onReady, onSign }: Props) {
             className="go start"
             disabled={state === 'loading'}
             onClick={start}
-            {...mark(state === 'loading' ? 'ui.loading' : started ? 'ui.keepRiding' : 'ui.start')}
+            {...mark(state === 'loading' ? 'ui.loading' : `ui.${setOff}`)}
           >
-            {state === 'loading' ? ui.loading : started ? ui.keepRiding : ui.start}
+            {state === 'loading' ? ui.loading : ui[setOff]}
           </button>
           <a className="btn" href="/resume" onClick={openResume} {...mark('ui.readResume')}>
             {ui.readResume}
           </a>
         </div>
+        <ZoomButtons ui={ui} zoom={zoom} onZoom={(times) => ride.current?.zoomBy(times)} />
       </section>
 
       <header className="site-header">
-        <button className="who" onClick={showPlanet} {...mark('person.name')}>
-          {person.name}
-        </button>
+        {fromSpace || wasInSpace ? (
+          <button className="go begin" onClick={start} {...mark(`ui.${setOff}`)}>
+            {ui[setOff]}
+          </button>
+        ) : (
+          <button className="who" onClick={showPlanet} {...mark('person.name')}>
+            {person.name}
+          </button>
+        )}
         {links}
       </header>
 

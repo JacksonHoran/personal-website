@@ -92,8 +92,9 @@
     opacity 0.3s,
     visibility 0.3s;
 }
-/* Close by, the planet needs the whole window. The small name at the top takes over, and it leads back out. */
-.zoomed .words {
+/* Close by, the planet needs the whole window. A button at the top takes over (.begin). */
+.zoomed .words,
+.zoomed .intro .actions {
   opacity: 0;
   visibility: hidden;
 }
@@ -127,19 +128,20 @@
   border-radius: 50%;
   background: light-dark(#1a7db8, #143a6b);
 }
-/* In a corner of the planet's box, where a round planet leaves room. It takes no room of its own. */
 .zoom {
-  position: relative;
-  align-self: stretch;
-  height: 0;
-}
-.zoom > div {
   position: absolute;
   right: 18px;
-  bottom: 0;
+  bottom: 18px;
   display: grid;
   overflow: hidden;
   border-radius: 10px;
+  transition: opacity 0.3s;
+}
+.ride:not(.zoomed) .zoom:not(:has(:focus-visible)) {
+  opacity: 0;
+}
+.zoomed .zoom {
+  pointer-events: auto;
 }
 .zoom button {
   display: grid;
@@ -152,7 +154,6 @@
   background: var(--button);
   color: var(--text);
   cursor: pointer;
-  pointer-events: auto;
 }
 .zoom button + button {
   border-top: 1px solid var(--line);
@@ -179,6 +180,9 @@
 .intro .actions {
   justify-content: center;
   margin-top: 10px;
+  transition:
+    opacity 0.3s,
+    visibility 0.3s;
 }
 .intro .actions > * {
   min-height: 50px;
@@ -294,7 +298,8 @@
 /* Without JavaScript nothing can start, so only the résumé link is offered. */
 @media (scripting: none) {
   .start,
-  .who {
+  .begin,
+  .zoom {
     display: none;
   }
 }
@@ -321,24 +326,26 @@
   color: var(--ink);
   font: 800 22px/1 var(--display);
 }
-/* Close by, the scene passes behind it. */
-.zoomed .who {
-  padding: 0 14px;
-  background: var(--button);
-  color: var(--text);
-}
-.who:hover,
-.zoomed .who:hover {
+.who:hover {
   background: none;
   color: var(--ink);
   text-decoration: underline;
+}
+.begin {
+  flex: 1 1 0;
+  max-width: max-content;
+  margin-right: auto;
+  transition:
+    opacity 0.3s,
+    visibility 0.3s,
+    background 0.15s;
 }
 .site-header .copied,
 .card .copied {
   top: 72px;
   bottom: auto;
 }
-.from-space:not(.zoomed) .who,
+.ride:not(.zoomed) .begin,
 .from-space .controls {
   opacity: 0;
   visibility: hidden;
@@ -641,7 +648,8 @@
     gap: 5px;
     padding: 8px 10px;
   }
-  .site-header .btn {
+  .site-header .btn,
+  .begin {
     padding: 0 11px;
     font-size: 15px;
   }
@@ -706,22 +714,6 @@
     right: 16px;
   }
 }
-/* Small screens have two small corners and no large one. */
-@media (max-width: 640px), (max-height: 500px) and (min-aspect-ratio: 5/4) {
-  .zoom > div {
-    right: 10px;
-    left: 10px;
-    display: flex;
-    flex-direction: row-reverse;
-    justify-content: space-between;
-    border-radius: 0;
-  }
-  .zoom button,
-  .zoom button + button {
-    border: 0;
-    border-radius: 10px;
-  }
-}
 /* The name takes one line per word, which leaves room for the buttons next to it. */
 @media (max-width: 460px) {
   .who {
@@ -729,12 +721,14 @@
     white-space: normal;
     text-align: left;
   }
-  .zoomed .who {
-    padding: 0 6px;
+  /* The start button needs one line for itself. The email button waits for the whole planet. */
+  .zoomed .site-header .copy-email {
+    display: none;
   }
 }
 @media (max-width: 380px) {
-  .site-header .btn {
+  .site-header .btn,
+  .begin {
     padding: 0 9px;
     font-size: 14px;
   }
@@ -777,14 +771,9 @@
     align-self: start;
     margin-top: 12px;
   }
-  .hints,
-  .zoom {
+  .hints {
     grid-area: planet;
     align-self: end;
-  }
-  .zoom > div {
-    right: 0;
-    left: 0;
   }
   .banner {
     top: 60px;

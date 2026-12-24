@@ -159,9 +159,7 @@ test.describe('the whole planet', () => {
         const radius = Math.hypot(at(27, 0)[0] - x, at(27, 0)[1] - y);
         const inside = x - radius >= -1 && x + radius <= innerWidth + 1 && y + radius <= innerHeight + 1;
         const parts = [
-          ...document.querySelectorAll(
-            '.words h1, .words p, .intro .actions > *, .zoom button, .site-header > .btn',
-          ),
+          ...document.querySelectorAll('.words h1, .words p, .intro .actions > *, .site-header > .btn'),
         ];
         const over = parts.filter((el) => {
           const box = el.getBoundingClientRect();
@@ -183,6 +181,13 @@ test.describe('the whole planet', () => {
         };
       });
       expect.soft(covered, `${width} by ${height}`).toMatchObject({ inside: true, over: [], off: [] });
+      // The notes come up right under the planet.
+      const [planet, notes] = await Promise.all(
+        ['.planet', '.notes'].map(async (part) => (await page.locator(part).boundingBox())!),
+      );
+      const middle = (box: typeof planet) => box!.x + box!.width / 2;
+      expect(Math.abs(middle(notes) - middle(planet)), `${width} by ${height}`).toBeLessThan(12);
+      expect(Math.abs(notes!.y - planet!.y - planet!.height), `${width} by ${height}`).toBeLessThan(12);
       expect(covered.radius, `${width} by ${height}`).toBeGreaterThan(Math.min(width, height) * 0.25);
     }
   });

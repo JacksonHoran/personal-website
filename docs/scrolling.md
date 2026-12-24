@@ -52,7 +52,8 @@ The doubled distance came from adding speed on top of the finger's own movement.
 9. **Less motion means less motion.** For visitors who asked for that, nothing rolls on after they let go.
 10. **Two fingers zoom the planet.** It grows around the spot between them, and turns when they twist. A trackpad does the same around the pointer. It stretches a little past each end and springs back. On the road two fingers still enlarge the words.
 11. **Closer means lower.** The camera leans back as it comes down, so landmarks stand up the way they do on the ride, and the sun moves round to light their fronts. From straight above there would only be roofs.
-12. **There is a button for everything.** Nobody has to pinch. The plus button heads for the nearest landmark, because the middle of the planet is often only water. The big name gives up its room, and the small name at the top leads back out.
+12. **There is a button for everything.** Nobody has to pinch. Plus and minus appear once the planet is larger than its box, and for whoever arrives with the Tab key. Plus heads for the nearest landmark, because the middle of the planet is often only water.
+13. **Two views, two sets of buttons.** The whole planet has the big name above it and the large buttons below it. Close by they all leave, and one start button at the top takes their place.
 
 ## What was not chosen
 
