@@ -180,6 +180,7 @@ const stylesAt = (scale: number) =>
       lineHeight: 1.15,
     },
     dates: { color: GREY, fontSize: 9 * scale },
+    place: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: 16 },
     organization: { fontWeight: 600 },
     bullet: { flexDirection: 'row', marginTop: scale },
     dot: { width: BULLET, paddingLeft: 3 },
@@ -216,11 +217,19 @@ function EntryView({ entry, styles, size }: Drawing & { entry: Entry }) {
             </Text>
           )}
         </View>
-        {filled(entry.organization) && (
-          <Text style={styles.organization}>
-            <Words runs={parseRuns(entry.organization)} width={LINE} size={size} fontWeight={600} />
-          </Text>
-        )}
+        {/* A link that does not fit next to the organization goes below it. */}
+        <View style={styles.place}>
+          {filled(entry.organization) && (
+            <Text style={styles.organization}>
+              <Words runs={parseRuns(entry.organization)} width={LINE} size={size} fontWeight={600} />
+            </Text>
+          )}
+          {entry.link && (
+            <Link style={styles.link} src={entry.link}>
+              {shortLink(entry.link)}
+            </Link>
+          )}
+        </View>
         {first}
       </View>
       {rest}
