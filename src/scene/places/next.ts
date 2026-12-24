@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Kit, WHITE, cyl, plane, rb, tor } from '../kit';
+import { Kit, WHITE, cyl, lit, plane, rb, tor, windowPaint } from '../kit';
 import { TAU } from '../math';
 import { board } from '../signs';
 import type { Spot } from '../stage';
@@ -15,7 +15,7 @@ export function buildNext(spot: Spot) {
     for (let i = 0; i < 16; i++)
       k.add(
         new THREE.SphereGeometry(1.35, 4, 22, (i / 16) * TAU, TAU / 16, 0, 2.5),
-        C[i % 4],
+        lit(C[i % 4]!, ['#c9452f', '#f0b545', '#e27f38', '#f3dba6'][i % 4]),
         [0, 3.5, 0],
         [0, 0, 0],
         [1, 1.16, 1],
@@ -47,7 +47,8 @@ export function buildNext(spot: Spot) {
           if (f < 3 || x < 0.1) c.rod([x, 0.1 + f * 0.75, z], [x, 0.8 + f * 0.75, z], 0.05, '#c0564f');
     }
     for (let f = 0; f < 2; f++)
-      for (const x of [-0.4, 0.4]) c.add(rb(0.6, 0.55, 0.04, 0.02), '#8fd8ee', [x, 0.45 + f * 0.75, 0.6]);
+      for (const x of [-0.4, 0.4])
+        c.add(rb(0.6, 0.55, 0.04, 0.02), windowPaint('#8fd8ee', x, f, 0.7), [x, 0.45 + f * 0.75, 0.6]);
     spot.put(c.mesh(), 1.1, -4);
     const cr = new Kit(),
       arm = new Kit();
@@ -62,7 +63,7 @@ export function buildNext(spot: Spot) {
       );
     cr.add(rb(0.4, 0.4, 0.42, 0.06), '#f7f9fc', [0, 4.95, 0]).add(
       plane(0.26, 0.2),
-      '#8fd8ee',
+      lit('#8fd8ee', '#ffdf98'),
       [0, 4.98, 0.22],
     );
     for (const y of [5.15, 5.4]) arm.rod([1, y - 5, 0], [-3, y - 5, 0], 0.025, Y);

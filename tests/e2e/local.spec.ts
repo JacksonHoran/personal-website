@@ -2,7 +2,7 @@ import { copyFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { expect, test, type FrameLocator, type Page } from '@playwright/test';
 import type site from '../../content/site.json';
 import { MARKER, markerContent } from '../support/markers';
-import { openRide, standAt } from '../support/ride';
+import { atStop, openRide, standAt, startRide } from '../support/ride';
 import { LOCAL_ROOT } from '../support/servers';
 
 /** Runs against the development server, which reads and writes files in a folder made for these tests. */
@@ -334,6 +334,28 @@ test('a résumé entry can have a link', async ({ page }) => {
   await button(page, 'Save to this computer').click();
   await expect(page.getByRole('heading', { name: 'Saved' })).toBeVisible();
   expect(saved().resume.experience[1]).not.toHaveProperty('link');
+});
+
+test('a card link to an email address becomes a copy button', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const file = saved();
+  const stop = file.stops.find((s) => s.id === 'pennygate')!;
+  stop.card!.links = [{ label: 'Write to us', url: 'mailto:hello@example.com?subject=Hi' }];
+  writeFileSync(FILE, JSON.stringify(file));
+  await startRide(page);
+  await standAt(page, 10);
+  await atStop(page, 'pennygate');
+  await page.locator('.card').getByRole('button', { name: 'Write to us' }).click();
+  await expect(page.locator('.copied > span')).toContainText('hello@example.com');
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('hello@example.com');
+  await page.evaluate(() => navigator.clipboard.writeText('what the owner copied'));
+
+  // In the editor a click opens the field and leaves the clipboard alone.
+  const preview = await openEditor(page);
+  await preview.locator('.site-header .copy-email').click();
+  await expect(page.locator('[id="field:ui.email"]')).toBeFocused();
+  await expect(preview.locator('.copied > span')).toHaveCount(0);
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('what the owner copied');
 });
 
 test('the PDF button says what to fix first', async ({ page }) => {

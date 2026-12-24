@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Kit, WHITE, box, cyl, disc, lathe, person, plane, rb, sph } from '../kit';
+import { Kit, WHITE, box, cyl, disc, lathe, lit, person, plane, rb, sph } from '../kit';
 import { lerp } from '../math';
 import { board, fitFont } from '../signs';
 import type { Spot } from '../stage';
@@ -14,7 +14,7 @@ export function buildFenway(spot: Spot) {
       DG = '#1f6f4e';
     k.add(cyl(3.5, 3.7, 0.3, 60), '#c65a44', [0, 0.1, 0], [0, 0, 0], [1, 1, 0.74]).add(
       cyl(3.25, 3.25, 0.1, 60),
-      '#6bcb58',
+      lit('#6bcb58', '#4c9c58'),
       [0, 0.26, 0],
       [0, 0, 0],
       [1, 1, 0.74],
@@ -22,14 +22,20 @@ export function buildFenway(spot: Spot) {
     for (const r of [2.6, 1.6])
       k.add(
         new THREE.RingGeometry(r - 0.24, r + 0.24, 60),
-        '#7cd968',
+        lit('#7cd968', '#57ab60'),
         [0, 0.318, 0],
         [-Math.PI / 2, 0, 0],
         [1, 0.74, 1],
       );
     const F = 0.325;
-    k.add(disc(1.18, 48), '#d9935a', [0, F, 1.05], [-Math.PI / 2, 0, 0], [1, 0.74, 1])
-      .add(plane(1.02, 1.02), '#6bcb58', [0, F + 0.008, 1.02], [-Math.PI / 2, 0, Math.PI / 4], [1, 1, 1])
+    k.add(disc(1.18, 48), lit('#d9935a', '#a97350'), [0, F, 1.05], [-Math.PI / 2, 0, 0], [1, 0.74, 1])
+      .add(
+        plane(1.02, 1.02),
+        lit('#6bcb58', '#4c9c58'),
+        [0, F + 0.008, 1.02],
+        [-Math.PI / 2, 0, Math.PI / 4],
+        [1, 1, 1],
+      )
       .add(cyl(0.16, 0.18, 0.05), '#d9935a', [0, F + 0.03, 1.02])
       .add(box(0.12, 0.01, 0.03), WHITE, [0, F + 0.06, 1.02]);
     for (const [x, z] of [
@@ -145,7 +151,7 @@ export function buildFenway(spot: Spot) {
       for (let i = 0; i < 8; i++)
         k.add(
           sph(0.075, 10, 8),
-          '#fff7d6',
+          lit('#fff7d6', '#fffbe8'),
           [x - 0.33 + (i % 4) * 0.22, 3.72 - (i >> 2) * 0.22, z + 0.07],
           [0, 0, 0],
           [1, 1, 0.5],

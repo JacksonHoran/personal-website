@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Kit, WHITE, cyl, dome, pane, rb, sph, tor } from '../kit';
+import { Kit, WHITE, cyl, dome, lit, pane, rb, sph, tor } from '../kit';
 import { board, fitFont } from '../signs';
 import { jet } from './jet';
 import type { Spot } from '../stage';
@@ -13,11 +13,11 @@ export function buildAirport(spot: Spot) {
     const t = new Kit();
     t.add(cyl(0.34, 0.5, 2.7, 24), '#f7f1e4', [0, 1.35, 0])
       .add(cyl(0.82, 0.58, 0.3, 28), '#e8372c', [0, 2.8, 0])
-      .add(cyl(0.86, 0.78, 0.5, 28), '#8fd8ee', [0, 3.18, 0])
+      .add(cyl(0.86, 0.78, 0.5, 28), lit('#8fd8ee', '#ffdf98'), [0, 3.18, 0])
       .add(cyl(0.92, 0.92, 0.12, 28), WHITE, [0, 3.48, 0])
       .add(dome(0.5), '#e8372c', [0, 3.52, 0])
       .rod([0, 3.9, 0], [0, 4.6, 0], 0.025, '#5a5f7d')
-      .add(sph(0.06), '#ff5a4a', [0, 4.62, 0]);
+      .add(sph(0.06), lit('#ff5a4a'), [0, 4.62, 0]);
     for (let i = 0; i < 10; i++)
       t.rod(
         [Math.cos(i * 0.628) * 0.8, 2.94, Math.sin(i * 0.628) * 0.8],

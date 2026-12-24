@@ -1,4 +1,4 @@
-import { Kit, WHITE, box, cone, cyl, dome, extrude, pane, rb, sph } from '../kit';
+import { GLASS, Kit, WHITE, box, cone, cyl, dome, extrude, pane, rb, sph, windowPaint } from '../kit';
 import { R, RIVER } from '../planet';
 import type { Spot } from '../stage';
 
@@ -16,8 +16,8 @@ export function buildBoston(spot: Spot) {
       .add(rb(1, 0.3, 1, 0.08), '#5a5f7d', [0, h + 0.2, -0.05])
       .add(rb(0.2, 0.5, 0.2, 0.03), c, [0.38, h + 0.4, -0.3]);
     for (let j = 0; j < 3; j++) {
-      pane(k, -0.2, 0.62 + j * 0.72, 0.885, 0.3, 0.4);
-      if (j) pane(k, 0.37, 0.62 + j * 0.72, 0.66, 0.24, 0.4);
+      pane(k, -0.2, 0.62 + j * 0.72, 0.885, 0.3, 0.4, 0, windowPaint(GLASS, i, j, 0.7));
+      if (j) pane(k, 0.37, 0.62 + j * 0.72, 0.66, 0.24, 0.4, 0, windowPaint(GLASS, i + 9, j, 0.7));
     }
     k.add(
       rb(0.34, 0.66, 0.06, 0.03),

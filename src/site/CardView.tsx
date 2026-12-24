@@ -2,7 +2,8 @@
 
 import type { MouseEvent } from 'react';
 import type { SiteContent } from '@/content/schema';
-import { filled, isCareerStop } from '@/content/view';
+import { filled, isCareerStop, mailAddress } from '@/content/view';
+import { CopyEmail } from './CopyEmail';
 import { useFile, useMark } from './edit-context';
 import { RichText } from './RichText';
 
@@ -70,16 +71,24 @@ export function CardView({ content, stop, onResume }: Props) {
       )}
       {(links.length > 0 || card.contact) && (
         <div className="actions">
-          {links.map((l, i) => (
-            <a key={i} className="btn" href={l.url} {...mark(`${field}.links.${i}.label`)}>
-              {l.label}
-            </a>
-          ))}
+          {links.map((l, i) => {
+            const address = mailAddress(l.url);
+            const label = mark(`${field}.links.${i}.label`);
+            return address ? (
+              <CopyEmail key={i} className="btn" address={address} ui={ui} {...label}>
+                {l.label}
+              </CopyEmail>
+            ) : (
+              <a key={i} className="btn" href={l.url} {...label}>
+                {l.label}
+              </a>
+            );
+          })}
           {card.contact && (
             <>
-              <a className="btn go" href={`mailto:${person.email}`} {...mark('ui.emailMe')}>
+              <CopyEmail className="btn go" address={person.email} ui={ui} {...mark('ui.emailMe')}>
                 {ui.emailMe}
-              </a>
+              </CopyEmail>
               <a className="btn dark" href="/resume" onClick={onResume} {...mark('ui.readResume')}>
                 {ui.readResume}
               </a>

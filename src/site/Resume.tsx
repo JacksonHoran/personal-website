@@ -2,6 +2,7 @@
 
 import type { Entry, SiteContent } from '@/content/schema';
 import { RESUME_SECTIONS, filled, shortLink, type ResumeSection } from '@/content/view';
+import { CopyEmail } from './CopyEmail';
 import { useMark } from './edit-context';
 import { RichText } from './RichText';
 
@@ -14,9 +15,9 @@ export function ResumeBody({ content, withName = true }: { content: SiteContent;
       {withName && <h1 {...mark('person.name')}>{person.name}</h1>}
       <address>
         {filled(person.location) && <span {...mark('person.location')}>{person.location}</span>}
-        <a href={`mailto:${person.email}`} {...mark('person.email')}>
+        <CopyEmail address={person.email} ui={ui} {...mark('person.email')}>
           {person.email}
-        </a>
+        </CopyEmail>
         <a href={person.linkedin} {...mark('person.linkedin')}>
           {shortLink(person.linkedin)}
         </a>

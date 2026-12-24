@@ -9,6 +9,7 @@ export type RideState = 'loading' | 'ready' | 'failed';
 interface Options {
   canvas: RefObject<HTMLCanvasElement | null>;
   content: SiteContent;
+  night: boolean;
   onPaint(paint: Paint): void;
   onSign?(field: string): void;
 }
@@ -41,7 +42,7 @@ async function afterFirstView() {
 }
 
 /** Loads the 3D ride after the page is on screen, keeps its content current and cleans up after it. */
-export function useRide({ canvas, content, onPaint, onSign }: Options) {
+export function useRide({ canvas, content, night, onPaint, onSign }: Options) {
   const ride = useRef<Ride | null>(null);
   const [state, setState] = useState<RideState>('loading');
   const [stop, setStop] = useState<number | null>(null);
@@ -49,7 +50,7 @@ export function useRide({ canvas, content, onPaint, onSign }: Options) {
   const [fromSpace, setFromSpace] = useState(true);
   const paint = useEffectEvent(onPaint);
   const sign = useEffectEvent((field: string) => onSign?.(field));
-  const currentContent = useEffectEvent(() => content);
+  const current = useEffectEvent(() => ({ content, night }));
 
   useEffect(() => {
     const target = canvas.current;
@@ -62,7 +63,7 @@ export function useRide({ canvas, content, onPaint, onSign }: Options) {
       leaving.signal.throwIfAborted();
       const created = await Ride.create({
         canvas: target,
-        content: currentContent(),
+        ...current(),
         fonts,
         calm: matchMedia('(prefers-reduced-motion: reduce)').matches,
         signal: leaving.signal,
@@ -72,8 +73,9 @@ export function useRide({ canvas, content, onPaint, onSign }: Options) {
         onPaint: (p) => paint(p),
         onSign: (field) => sign(field),
       });
-      // The content may have changed while the scene was being built.
-      created.setContent(currentContent());
+      // The content or the time of day may have changed while the scene was being built.
+      created.setContent(current().content);
+      created.setNight(current().night);
       ride.current = created;
       Object.assign(window, { __ride: created });
       setState('ready');
@@ -91,6 +93,7 @@ export function useRide({ canvas, content, onPaint, onSign }: Options) {
   }, [canvas]);
 
   useEffect(() => ride.current?.setContent(content), [content]);
+  useEffect(() => ride.current?.setNight(night), [night]);
 
   return { ride, state, stop, riding, fromSpace };
 }

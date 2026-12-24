@@ -102,7 +102,7 @@ test('on a phone held sideways the card covers neither the banner nor the timeli
   expect(card.y + card.height).toBeLessThanOrEqual(bar.y);
 });
 
-test('the sky is always daylight, all the way round', async ({ page }) => {
+test('by day the sky is always light, all the way round', async ({ page }) => {
   await startRide(page);
   const darkest = await page.evaluate(() => {
     const light = (rgb: string) => {
@@ -292,6 +292,10 @@ test('fits a 360 pixel phone with no sideways scrolling and with buttons big eno
   };
   await page.goto('/resume');
   await check();
+  const row = await page
+    .locator('.resume-actions > *')
+    .evaluateAll((buttons) => buttons.map((b) => b.getBoundingClientRect().top));
+  expect(new Set(row).size, 'the buttons share one line').toBe(1);
   await startRide(page);
   for (const [i, stop] of career.entries()) {
     await page.getByRole('button', { name: `Ride to ${labels[i]}`, exact: true }).click();
@@ -301,6 +305,9 @@ test('fits a 360 pixel phone with no sideways scrolling and with buttons big eno
     await check();
     const card = (await page.locator('.card').boundingBox())!;
     const bar = (await page.locator('.bar').boundingBox())!;
+    const name = (await page.locator('.who').boundingBox())!;
+    const next = (await page.locator('.site-header a').first().boundingBox())!;
+    expect(name.x + name.width).toBeLessThanOrEqual(next.x);
     expect(card.y).toBeGreaterThan(60);
     expect(card.y + card.height).toBeLessThanOrEqual(bar.y);
   }

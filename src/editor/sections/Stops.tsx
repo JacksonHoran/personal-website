@@ -133,7 +133,10 @@ function CardForm({ at, timeline }: { at: string; timeline: string }) {
       <Group title="Image">
         <CardImageField path={`${at}.image`} />
       </Group>
-      <Group title="Links" note="For example a live demo or the code.">
+      <Group
+        title="Links"
+        note="For example a live demo or the code. A mailto: address becomes a button that copies the email address."
+      >
         <ListField path={`${at}.links`} item="link" blank={{ label: '', url: 'https://' }} max={4} optional>
           {(path) => (
             <>

@@ -1,4 +1,4 @@
-import { Kit, WHITE, box, cyl, dome, extrude, pane, person, rb, sph } from '../kit';
+import { Kit, WHITE, box, cyl, dome, extrude, lit, pane, person, rb, sph } from '../kit';
 import type { Spot } from '../stage';
 
 /** A house in Medway with the landscaping crew at work. */
@@ -90,7 +90,7 @@ export function buildMedway(spot: Spot) {
       .add(rb(0.84, 0.1, 0.66, 0.02), '#7a4a2a', [1.06, 0.7, 0])
       .add(rb(0.12, 0.1, 0.74, 0.03), '#dfe5ee', [-0.62, 0.36, 0]);
     for (const z of [-0.28, 0.28])
-      t.add(sph(0.07, 10, 8), '#fff3cf', [-0.6, 0.54, z], [0, 0, 0], [0.5, 1, 1]);
+      t.add(sph(0.07, 10, 8), lit('#fff3cf', '#ffefb0'), [-0.6, 0.54, z], [0, 0, 0], [0.5, 1, 1]);
     for (const x of [-0.25, 1.05])
       for (const z of [-0.4, 0.4])
         t.add(cyl(0.2, 0.2, 0.14, 20), '#23283d', [x, 0.2, z], [Math.PI / 2, 0, 0]).add(

@@ -2,6 +2,10 @@
 
 An interactive résumé. A cyclist rides west round a small planet, from Boston to Chicago, and stops at each part of the story. The same facts are on a plain page at `/resume` for people in a hurry.
 
+Visitors see day or night, whichever their computer or phone is set to. The sun and moon button switches it, on the ride and on every page, and the site remembers the choice.
+
+Every email button copies your address and says so, because a link that opens a mail app does nothing for people who read their mail in a browser. The PDF keeps an ordinary email link.
+
 Every word on the site lives in one file, `content/site.json`. You never need to open it. The editor at `/edit` changes it for you.
 
 - [Run it on your computer](#run-it-on-your-computer)
@@ -41,6 +45,7 @@ The fields are on the left. The real site is on the right and changes as you typ
 - **Bold, italic and underline.** Select words in a bullet, a card paragraph or another longer field, then press **B**, **I** or **U** above it. `Cmd` with `B`, `I` or `U` works too. You can also type the marks yourself: `**bold**`, `*italic*` and `__underlined__`. To show a mark as an ordinary character, put a backslash in front of it: `\*`.
 - **Undo.** Use the arrows at the top, or `Cmd` and `Z`.
 - **Link a résumé entry.** Each entry has an optional **Link**, such as a project's code or a live demo. Visitors see it next to the organization, on the page and in the PDF.
+- **Colors at night.** You only choose the colors for the day. The night sky at each stop is made from them. Press the moon in the preview to look at it.
 - **Hide something.** Each stop and each résumé entry has a switch. Hidden stops keep their landmark but lose their words. Visitors cannot find hidden text, even in the page's source.
 - **Your draft is safe.** It stays in this browser, even if you close the tab. It does not follow you to another browser or computer.
 - **Make it live.** Press **Review and publish**, read the list of changes, then press **Publish**. It takes about one to two minutes. The window tells you when visitors can see it.
@@ -180,6 +185,8 @@ From then on, open the editor at the new address. Signing in at the old one no l
 The browser tests use a stand-in for GitHub on your own computer. They never touch the real one.
 
 - `content/site.json` holds every word. `src/content/schema.ts` says what it may contain.
+- `src/site/CopyEmail.tsx` is every email button, and the message it shows.
+- `src/site/theme.ts` switches between day and night. The page colors are at the top of `src/app/globals.css`. In the scene, `uNight` goes from 0 to 1, and `lit()` gives a part a color that shines at night.
 - `src/scene` is the 3D ride. `src/site` is everything around it. `src/app` is the pages.
 - `src/content/rich-text.ts` reads and writes the marks for bold, italic and underline. `src/server/resume-pdf.tsx` draws the PDF.
 - `src/editor` is the editor. `src/server` is sign-in, permissions and saving.

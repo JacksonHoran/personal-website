@@ -15,7 +15,11 @@ export function readDraft(): SavedDraft | null {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? 'null') as SavedDraft | null;
     // The draft itself may be half finished, so only the version it started from has to be valid.
     if (saved?.draft?.schemaVersion !== SCHEMA_VERSION) return null;
-    return siteSchema.safeParse(saved.base.content).success ? saved : null;
+    const { success, data } = siteSchema.safeParse(saved.base.content);
+    if (!success) return null;
+    // A draft from before a label existed gets that label's usual words.
+    const draft = { ...saved.draft, ui: { ...data.ui, ...saved.draft.ui } };
+    return { base: { ...saved.base, content: data }, draft };
   } catch {
     return null;
   }

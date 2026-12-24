@@ -1,13 +1,16 @@
 'use client';
 
 import { useEffect, useRef, useState, type CSSProperties, type MouseEvent } from 'react';
+import { nightSky } from '@/content/color';
 import type { SiteContent } from '@/content/schema';
 import { fillIn, filled, isCareerStop, stopLabel } from '@/content/view';
 import type { Paint } from '@/scene/ride';
 import { CardView } from './CardView';
+import { CopyEmail } from './CopyEmail';
 import { useMark } from './edit-context';
 import { ResumeBody } from './Resume';
 import { ResumeDialog } from './ResumeDialog';
+import { ThemeToggle, useNight } from './ThemeToggle';
 import { Timeline } from './Timeline';
 import { useRide } from './use-ride';
 import './site.css';
@@ -46,7 +49,8 @@ export function Site({ content, onReady, onSign }: Props) {
     root.current?.style.setProperty('--ink', text);
     if (fill.current) fill.current.style.width = `${progress * 100}%`;
   };
-  const { ride, state, stop, riding, fromSpace } = useRide({ canvas, content, onPaint, onSign });
+  const night = useNight();
+  const { ride, state, stop, riding, fromSpace } = useRide({ canvas, content, night, onPaint, onSign });
   const shown = useDelayed(stop, SWAP_MS);
 
   useEffect(() => {
@@ -106,9 +110,10 @@ export function Site({ content, onReady, onSign }: Props) {
       <a className="btn" href={person.linkedin} {...mark('ui.linkedin')}>
         {ui.linkedin}
       </a>
-      <a className="btn" href={`mailto:${person.email}`} {...mark('ui.email')}>
+      <CopyEmail className="btn" address={person.email} ui={ui} {...mark('ui.email')}>
         {ui.email}
-      </a>
+      </CopyEmail>
+      <ThemeToggle ui={ui} />
     </>
   );
 
@@ -138,18 +143,23 @@ export function Site({ content, onReady, onSign }: Props) {
   const card = here && isCareerStop(here);
   const announcement =
     arrived && here?.visible && filled(stopLabel(here)) ? fillIn(ui.nowAt, stopLabel(here)) : '';
-  const first = stops[0]!.sky;
+  const day = stops[0]!.sky;
+  const dark = nightSky(day);
+  const firstSky = {
+    '--day-top': day.top,
+    '--day-bottom': day.bottom,
+    '--day-text': day.text,
+    '--night-top': dark.top,
+    '--night-bottom': dark.bottom,
+    '--night-text': dark.text,
+  };
   return (
     <main
       ref={root}
       className={`ride ${fromSpace ? 'from-space' : ''} ${state}`}
-      style={{ '--ink': first.text } as CSSProperties}
+      style={firstSky as CSSProperties}
     >
-      <div
-        ref={sky}
-        className="sky"
-        style={{ background: `linear-gradient(${first.top}, ${first.bottom} 74%)` }}
-      />
+      <div ref={sky} className="sky" />
       <p
         className={`banner ${arrived && filled(banner) ? '' : 'out'}`}
         style={{ '--letters': Math.max(1, banner.length) } as CSSProperties}

@@ -4,6 +4,7 @@ import { headers } from 'next/headers';
 import { publicContent, resumePdf } from '@/content/view';
 import { loadContent } from '@/server/content';
 import { ResumeBody } from '@/site/Resume';
+import { ThemeToggle } from '@/site/ThemeToggle';
 
 export async function generateMetadata(): Promise<Metadata> {
   const { person, ui } = await loadContent();
@@ -23,6 +24,7 @@ export default async function ResumePage() {
         <a className="btn dark" href={resumePdf(content.resume)} download>
           {content.ui.downloadPdf}
         </a>
+        <ThemeToggle ui={content.ui} />
       </nav>
       <ResumeBody content={content} />
     </main>

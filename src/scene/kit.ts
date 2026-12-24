@@ -1,14 +1,29 @@
 import * as THREE from 'three';
-import { INK, PAINT } from './materials';
+import { INK, PAINT, beam } from './materials';
 import { TAU, clamp, vec } from './math';
 
 /** Shapes and the Kit that glues them into one painted, outlined mesh. */
 
 export type Triple = readonly [number, number, number];
 export type Point = readonly [number, number];
-type Paint = string | ((x: number, y: number, z: number) => THREE.Color);
+/** One color by day, and another that shines by itself at night. */
+interface Lit {
+  day: string;
+  night: string;
+}
+type Paint = string | Lit | ((x: number, y: number, z: number) => THREE.Color);
 
 export const WHITE = '#ffffff';
+export const GLASS = '#9ed8ee';
+export const lit = (day: string, night = day): Lit => ({ day, night });
+
+/** The colors of a lamp behind a window. */
+const WINDOWS = ['#ffd27a', '#ffe3a1', '#ffc163', '#ffecc4'];
+/** Whether someone is home behind a window, and with which lamp. It is the same every night. */
+export function windowPaint(glass: string, x: number, y: number, busy: number): Paint {
+  const chance = Math.abs(Math.sin(x * 12.9898 + y * 78.233) * 43758.5453) % 1;
+  return chance < busy ? lit(glass, WINDOWS[Math.floor((chance / busy) * WINDOWS.length)]) : glass;
+}
 
 const attribute = (g: THREE.BufferGeometry, name: string) => g.attributes[name] as THREE.BufferAttribute;
 
@@ -117,6 +132,8 @@ export class Kit {
   private readonly normal: number[] = [];
   private readonly smoothNormal: number[] = [];
   private readonly color: number[] = [];
+  private readonly glow: number[] = [];
+  private shines = false;
   /** Triangles share their corners, which keeps the scene small enough for phones. */
   private readonly index: number[] = [];
 
@@ -157,23 +174,28 @@ export class Kit {
       for (let k = 0; k < 3; k++) sums[s + k]! += n[i * 3 + k]!;
       this.index.push(first + i);
     }
-    const flat = typeof color === 'string' ? new THREE.Color(color) : null;
+    const flat =
+      typeof color === 'function' ? null : new THREE.Color(typeof color === 'string' ? color : color.day);
+    const shine = typeof color === 'object' ? new THREE.Color(color.night) : null;
+    if (shine) this.shines = true;
     for (let i = 0; i < count; i++) {
       const [x, y, z] = [p[i * 3]!, p[i * 3 + 1]!, p[i * 3 + 2]!];
       const s = slots[i]!;
       const [sx, sy, sz] = [sums[s]!, sums[s + 1]!, sums[s + 2]!];
       const l = Math.hypot(sx, sy, sz) || 1;
-      const c = flat ?? (color as Exclude<Paint, string>)(x, y, z);
+      const c = flat ?? (color as Exclude<Paint, string | Lit>)(x, y, z);
       this.position.push(x, y, z);
       this.normal.push(n[i * 3]!, n[i * 3 + 1]!, n[i * 3 + 2]!);
       this.smoothNormal.push(sx / l, sy / l, sz / l);
       this.color.push(c.r, c.g, c.b);
+      if (shine) this.glow.push(shine.r * 255, shine.g * 255, shine.b * 255, 0);
+      else this.glow.push(0, 0, 0, 0);
     }
     return this;
   }
 
   /** A round bar between two points. */
-  rod(a: Triple, b: Triple, r: number, color: string, sides = 10) {
+  rod(a: Triple, b: Triple, r: number, color: Paint, sides = 10) {
     const { length, matrix } = along(a, b);
     return this.raw(cyl(r, r, length, sides), color, matrix);
   }
@@ -182,6 +204,7 @@ export class Kit {
     const g = new THREE.BufferGeometry();
     for (const name of ['position', 'normal', 'smoothNormal', 'color'] as const)
       g.setAttribute(name, new THREE.Float32BufferAttribute(this[name], 3));
+    if (this.shines) g.setAttribute('glow', new THREE.Uint8BufferAttribute(this.glow, 4, true));
     g.setIndex(this.index);
     return g;
   }
@@ -197,7 +220,20 @@ export class Kit {
   }
 }
 
-/** Marks a mesh as an ink outline, which clicks pass through. */
+/** A shape made of light. Each corner says how bright it is there, from 0 to 1. */
+export function light(
+  geo: THREE.BufferGeometry,
+  color: string,
+  strength: number,
+  fade: (uv: Point) => number,
+) {
+  const uv = attribute(geo, 'uv');
+  const values = Array.from({ length: uv.count }, (_, i) => fade([uv.getX(i), uv.getY(i)]));
+  geo.setAttribute('fade', new THREE.Float32BufferAttribute(values, 1));
+  return outline(new THREE.Mesh(geo, beam(color, strength)));
+}
+
+/** Marks a mesh as an ink outline or a light, which clicks pass through. */
 export function outline<T extends THREE.Object3D>(mesh: T): T {
   mesh.raycast = () => {};
   return mesh;
@@ -247,10 +283,10 @@ export function pane(
   w: number,
   h: number,
   turn = 0,
-  color = '#9ed8ee',
+  glass: Paint = windowPaint(GLASS, x + z, y, 0.72),
 ) {
   k.add(rb(w + 0.09, h + 0.09, 0.05, 0.02), WHITE, [x, y, z], [0, turn, 0]);
-  k.add(plane(w, h), color, [x + Math.sin(turn) * 0.032, y, z + Math.cos(turn) * 0.032], [0, turn, 0]);
+  k.add(plane(w, h), glass, [x + Math.sin(turn) * 0.032, y, z + Math.cos(turn) * 0.032], [0, turn, 0]);
 }
 
 /** An office tower with a grid of windows on the three sides that can be seen. */
@@ -274,7 +310,11 @@ export function tower(
       for (let j = 0; j < up; j++) {
         const o = (i + 0.5) * dx - width / 2;
         const at: Triple = [cx + o * Math.cos(turn), low + (j + 0.5) * dy, cz - o * Math.sin(turn)];
-        k.add(plane(dx * 0.62, dy * 0.62), glass, at, [0, turn, 0]);
+        k.add(plane(dx * 0.62, dy * 0.62), windowPaint(glass, at[0] + at[2] + w, at[1], 0.5), at, [
+          0,
+          turn,
+          0,
+        ]);
       }
   };
   k.add(rb(w, h, d, 0.07), color, [x, h / 2, z]);
@@ -286,5 +326,5 @@ export function tower(
 export const lampPost = (k: Kit, x: number, z: number, color = '#2c3a55') =>
   k
     .rod([x, 0, z], [x, 1.35, z], 0.03, color)
-    .add(sph(0.1), '#fff3cf', [x, 1.44, z])
+    .add(sph(0.1), lit('#fff3cf', '#ffe9a3'), [x, 1.44, z])
     .add(cone(0.12, 0.09), color, [x, 1.55, z]);

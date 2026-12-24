@@ -42,7 +42,7 @@ export function Preview() {
       } else if (message.type === 'highlight')
         outline.replaceSync(
           message.field
-            ? `[data-field="${CSS.escape(message.field)}"] { outline: 3px solid #1d6fe0; outline-offset: 3px; }`
+            ? `[data-field="${CSS.escape(message.field)}"] { outline: 3px solid var(--focus); outline-offset: 3px; }`
             : '',
         );
     };
@@ -82,8 +82,9 @@ export function Preview() {
   }, []);
   const onClick = (e: MouseEvent) => {
     if (!(e.target instanceof Element)) return;
-    // Links would leave the editor. Buttons only drive the ride, so they keep working.
-    if (e.target.closest('a')) e.preventDefault();
+    // Links would leave the editor, and an email button would replace what the owner has copied. The other
+    // buttons only drive the ride, so they keep working.
+    if (e.target.closest('a, .copy-email')) e.preventDefault();
     let shownAt: Element | undefined = e.target;
     if (e.target instanceof HTMLCanvasElement) {
       // The banner is behind the 3D scene, so look through it. Drags and signs are not clicks on the banner.

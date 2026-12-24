@@ -1,7 +1,9 @@
 import type { Metadata, Viewport } from 'next';
+import { cookies } from 'next/headers';
 import type { ReactNode } from 'react';
 import { loadContent } from '@/server/content';
 import { siteUrl } from '@/server/site-url';
+import { THEMES, THEME_COLORS, THEME_COOKIE, readTheme } from '@/site/theme-choice';
 import { body, bodyItalic, display } from './fonts';
 import './globals.css';
 
@@ -24,11 +26,24 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export const viewport: Viewport = { width: 'device-width', initialScale: 1, themeColor: '#ffd05c' };
+/** Day or night, if the visitor chose one. Without a choice, the styles follow their system. */
+const chosenTheme = async () => readTheme((await cookies()).get(THEME_COOKIE)?.value);
 
-export default function RootLayout({ children }: { children: ReactNode }) {
+export async function generateViewport(): Promise<Viewport> {
+  const chosen = await chosenTheme();
+  const themeColor = chosen
+    ? THEME_COLORS[chosen]
+    : THEMES.map((theme) => ({ media: `(prefers-color-scheme: ${theme})`, color: THEME_COLORS[theme] }));
+  return { width: 'device-width', initialScale: 1, themeColor };
+}
+
+export default async function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className={`${display.variable} ${body.variable} ${bodyItalic.variable}`}>
+    <html
+      lang="en"
+      data-theme={await chosenTheme()}
+      className={`${display.variable} ${body.variable} ${bodyItalic.variable}`}
+    >
       <body>{children}</body>
     </html>
   );

@@ -1,9 +1,11 @@
 import * as THREE from 'three';
+import { nightSky, type Sky } from '@/content/color';
 import type { SiteContent } from '@/content/schema';
 import { STOP_IDS } from '@/content/stops';
 import { careerStops } from '@/content/view';
+import { Heavens } from './heavens';
 import { buildLand } from './land';
-import { uPixel, uTime } from './materials';
+import { uNight, uPixel, uTime } from './materials';
 import { TAU, clamp, lerp, smooth, vec } from './math';
 import { buildPlaces } from './places';
 import { GAP, LAST, N, R, SPOTS, STRETCHES, WEST, stopAtStretch } from './planet';
@@ -13,10 +15,7 @@ import { Rider } from './rider';
 import type { Fonts } from './signs';
 import { Stage } from './stage';
 
-export interface Paint {
-  top: string;
-  bottom: string;
-  text: string;
+export interface Paint extends Sky {
   /** How far along the timeline he is, from 0 to 1. */
   progress: number;
 }
@@ -38,6 +37,7 @@ export interface RideOptions extends RideEvents {
   content: SiteContent;
   fonts: Fonts;
   calm: boolean;
+  night: boolean;
   signal: AbortSignal;
 }
 
@@ -47,6 +47,19 @@ const FIELD_OF_VIEW = 30;
 const HALF_VIEW = Math.tan((FIELD_OF_VIEW * Math.PI) / 360);
 /** Three.js divides light by pi. The scene was lit before it did. */
 const LIGHT = Math.PI;
+
+const DAYLIGHT = {
+  direct: new THREE.Color('#fff6e4').multiplyScalar(0.72 * LIGHT),
+  above: new THREE.Color('#ffffff').multiplyScalar(0.42 * LIGHT),
+  below: new THREE.Color('#cfe3ff').multiplyScalar(0.42 * LIGHT),
+};
+const MOONLIGHT: typeof DAYLIGHT = {
+  direct: new THREE.Color('#b4c4ff').multiplyScalar(0.38 * LIGHT),
+  above: new THREE.Color('#8fa4ff').multiplyScalar(0.3 * LIGHT),
+  below: new THREE.Color('#4a5cae').multiplyScalar(0.3 * LIGHT),
+};
+
+const DUSK_SECONDS = 1.6;
 
 const SLICE_MS = 5;
 
@@ -72,8 +85,10 @@ export class Ride {
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.PerspectiveCamera(FIELD_OF_VIEW, 1, 3, 260);
-  private readonly sunlight = new THREE.DirectionalLight('#fff6e4', 0.72 * LIGHT);
-  private readonly sunDisc: THREE.Mesh;
+  /** By night this is the moon. */
+  private readonly sunlight = new THREE.DirectionalLight();
+  private readonly skylight = new THREE.HemisphereLight();
+  private readonly heavens = new Heavens();
   private readonly rider = new Rider();
   private readonly stage: Stage;
   private readonly quality: QualityGovernor;
@@ -84,7 +99,7 @@ export class Ride {
   private readonly resizing: ResizeObserver;
 
   private career: number[] = [];
-  private palette: { top: THREE.Color; bottom: THREE.Color; text: THREE.Color }[] = [];
+  private palette: Record<'day' | 'night', Record<keyof Sky, THREE.Color>>[] = [];
 
   /** Distance ridden along the road. It keeps counting past a full lap. */
   private position = 0;
@@ -99,6 +114,9 @@ export class Ride {
   /** 1 shows the whole planet, 0 is down on the road. */
   private distance = 1;
   private distanceGoal = 1;
+  /** 1 is night, 0 is day. */
+  private night = 0;
+  private nightGoal = 0;
   private spin = -0.4;
   private lean = 0;
   private leanGoal = 0;
@@ -111,6 +129,8 @@ export class Ride {
   private frameRequest = 0;
   private lastFrame = 0;
   private painted = '';
+  /** How much night the lights were last set for. */
+  private lightedFor = -1;
   private held = false;
 
   /** Builds and draws the scene in short slices, so the page stays responsive while it loads. */
@@ -137,7 +157,7 @@ export class Ride {
     }
   }
 
-  private constructor({ canvas, content, fonts, calm, ...events }: RideOptions) {
+  private constructor({ canvas, content, fonts, calm, night, ...events }: RideOptions) {
     this.canvas = canvas;
     this.calm = calm;
     this.events = events;
@@ -151,19 +171,14 @@ export class Ride {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.stage = new Stage(content, fonts, calm);
-    this.sunDisc = new THREE.Mesh(
-      new THREE.CircleGeometry(1, 64),
-      new THREE.MeshBasicMaterial({
-        color: new THREE.Color('#ffffff').lerp(new THREE.Color('#fff0a8'), 0.35),
-      }),
-    );
+    this.night = this.nightGoal = night ? 1 : 0;
     this.quality = new QualityGovernor((step) => this.applyQuality(step));
     this.resizing = new ResizeObserver(() => this.resize());
     this.setContent(content);
   }
 
   private *build() {
-    const { sunlight, stage, scene } = this;
+    const { sunlight, skylight, stage, scene } = this;
     sunlight.position.set(-11, R + 17, 15);
     sunlight.target.position.set(0, R - 2, -1);
     sunlight.castShadow = true;
@@ -171,14 +186,13 @@ export class Ride {
     Object.assign(sunlight.shadow.camera, { left: -17, right: 17, top: 13, bottom: -11, near: 2, far: 60 });
     sunlight.shadow.bias = -0.0005;
     sunlight.shadow.normalBias = 0.045;
-    const skylight = new THREE.HemisphereLight('#ffffff', '#cfe3ff', 0.42 * LIGHT);
     scene.add(
       stage.world,
       stage.clouds,
       skylight,
       sunlight,
       sunlight.target,
-      this.sunDisc,
+      this.heavens.object,
       this.rider.object,
     );
     this.rider.object.traverse((o) => {
@@ -198,11 +212,12 @@ export class Ride {
     this.career = careerStops(content);
     this.palette = STRETCHES.map((id) => {
       const { sky } = content.stops[STOP_IDS.indexOf(id)]!;
-      return {
-        top: new THREE.Color(sky.top),
-        bottom: new THREE.Color(sky.bottom),
-        text: new THREE.Color(sky.text),
-      };
+      const colors = ({ top, bottom, text }: Sky) => ({
+        top: new THREE.Color(top),
+        bottom: new THREE.Color(bottom),
+        text: new THREE.Color(text),
+      });
+      return { day: colors(sky), night: colors(nightSky(sky)) };
     });
     this.stage.setText(content);
     this.painted = '';
@@ -253,6 +268,11 @@ export class Ride {
     this.setAuto(true);
   }
 
+  /** Turns day into night, or back. */
+  setNight(night: boolean) {
+    this.nightGoal = night ? 1 : 0;
+  }
+
   /** Holds the ride while something covers it, such as the résumé. */
   setPaused(paused: boolean) {
     this.paused = paused;
@@ -264,7 +284,7 @@ export class Ride {
     cancelAnimationFrame(this.frameRequest);
     this.scene.traverse((o) => {
       if (o instanceof THREE.InstancedMesh) o.dispose();
-      if (!(o instanceof THREE.Mesh)) return;
+      if (!(o instanceof THREE.Mesh || o instanceof THREE.Points)) return;
       o.geometry.dispose();
       const material = o.material as THREE.Material & { map?: THREE.Texture | null };
       material.map?.dispose();
@@ -319,6 +339,7 @@ export class Ride {
   private pose(dt: number, t: number) {
     uTime.value = this.calm ? 0 : t;
     this.move(dt);
+    this.lightUp(dt);
     const { world, clouds, ticks } = this.stage;
     if (this.distanceGoal) this.spin -= this.calm ? 0 : dt * 0.06;
     else this.spin = lerp(this.spin, Math.round(this.spin / TAU) * TAU, 1 - Math.exp(-dt * 2.6));
@@ -397,13 +418,30 @@ export class Ride {
     return 1;
   }
 
+  /** Moves the lights toward day or night at a steady pace. */
+  private lightUp(dt: number) {
+    const change = this.calm ? 1 : dt / DUSK_SECONDS;
+    this.night += clamp(this.nightGoal - this.night, -change, change);
+    const night = smooth(0, 1, this.night);
+    if (night === this.lightedFor) return;
+    this.lightedFor = night;
+    uNight.value = night;
+    this.sunlight.color.lerpColors(DAYLIGHT.direct, MOONLIGHT.direct, night);
+    this.skylight.color.lerpColors(DAYLIGHT.above, MOONLIGHT.above, night);
+    this.skylight.groundColor.lerpColors(DAYLIGHT.below, MOONLIGHT.below, night);
+    this.stage.setNight(night);
+  }
+
   private paint() {
     const along = this.along;
     const from = this.palette[Math.floor(along)]!;
     const to = this.palette[(Math.floor(along) + 1) % N]!;
     const blend = smooth(0.28, 0.72, along % 1);
-    const mix = (key: 'top' | 'bottom' | 'text') =>
-      `#${tint.copy(from[key]).lerp(to[key], blend).getHexString()}`;
+    const mix = (key: keyof Sky) => {
+      tint.copy(from.day[key]).lerp(to.day[key], blend);
+      dark.copy(from.night[key]).lerp(to.night[key], blend);
+      return `#${tint.lerp(dark, uNight.value).getHexString()}`;
+    };
     const paint = {
       top: mix('top'),
       bottom: mix('bottom'),
@@ -431,14 +469,7 @@ export class Ride {
     camera.lookAt(spare.set(this.lean * 0.3, R + (tall ? -0.6 : 0.55), 0).lerp(origin, k));
     uPixel.value = ((2 * HALF_VIEW) / height) * lerp(1.9, 1.2, k) * (height < 560 ? 0.85 : 1);
     camera.updateMatrixWorld();
-    // The sun stays in the same corner of the picture wherever the camera goes.
-    spare.set(lerp(tall ? 0.6 : 0.74, 0.8, k), lerp(tall ? 0.42 : 0.3, 0.5, k), 0.5).unproject(camera);
-    const reach = lerp(70, 190, k);
-    this.sunDisc.position
-      .copy(camera.position)
-      .addScaledVector(spare.sub(camera.position).normalize(), reach);
-    this.sunDisc.quaternion.copy(camera.quaternion);
-    this.sunDisc.scale.setScalar(reach * 0.062 * clamp(aspect, 0.55, 1));
+    this.heavens.update({ camera, distance: k, tall, turn: this.stage.world.rotation.z });
   }
 
   // --- size and quality
@@ -451,6 +482,7 @@ export class Ride {
     this.camera.updateProjectionMatrix();
     this.renderer.setPixelRatio(Math.min(this.quality.step.pixelRatio, window.devicePixelRatio || 1));
     this.renderer.setSize(this.width, this.height, false);
+    this.heavens.setPixelRatio(this.renderer.getPixelRatio());
     // Resizing clears the canvas. Drawing again right away avoids a flash.
     if (this.lastFrame) this.renderer.render(this.scene, this.camera);
   }
@@ -562,6 +594,7 @@ export class Ride {
 
 // Scratch objects, reused every frame.
 const tint = new THREE.Color();
+const dark = new THREE.Color();
 const spare = vec();
 const origin = vec();
 const pointer = new THREE.Vector2();

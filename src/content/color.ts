@@ -18,9 +18,29 @@ export function contrast(a: string, b: string): number {
 /** Large text needs 3 to 1 against its background. Banners and the header name are both large text. */
 export const LARGE_TEXT_CONTRAST = 3;
 
+export interface Sky {
+  top: string;
+  bottom: string;
+  /** The banner and the name in the header. */
+  text: string;
+}
+
 /** The lowest contrast banner text has anywhere it can sit on this sky. */
-export const skyContrast = (sky: { top: string; bottom: string; text: string }) =>
+export const skyContrast = (sky: Sky) =>
   Math.min(contrast(sky.text, sky.top), contrast(sky.text, sky.bottom));
 
-/** Below this a sky reads as dusk or night. The ride is always in daylight, so the schema refuses it. */
+/** Below this a sky reads as dusk or night. The schema refuses it, because every night sky comes from a day sky. */
 export const DAYLIGHT_LUMINANCE = 0.3;
+
+const mix = (a: string, b: string, amount: number) => {
+  const [from, to] = [channels(a), channels(b)];
+  const part = (i: number) => Math.round((from[i]! + (to[i]! - from[i]!) * amount) * 255);
+  return `#${[0, 1, 2].map((i) => part(i).toString(16).padStart(2, '0')).join('')}`;
+};
+
+/** The same place after dark: deep blue with a trace of its daytime color, and pale words. */
+export const nightSky = ({ top }: Pick<Sky, 'top'>): Sky => ({
+  top: mix('#070c2e', top, 0.05),
+  bottom: mix('#27337d', top, 0.13),
+  text: mix('#ffffff', top, 0.45),
+});

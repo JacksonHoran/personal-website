@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Kit, WHITE, box, cone, cyl, lampPost, pane, person, rb } from '../kit';
+import { Kit, WHITE, box, cone, cyl, lampPost, lit, pane, person, rb } from '../kit';
 import { R } from '../planet';
 import { fitFont } from '../signs';
 import type { Spot } from '../stage';
@@ -20,20 +20,21 @@ export function buildLoyola(spot: Spot) {
       .add(rb(1.05, 3.6, 0.62, 0.05), ST, [0, 1.8, 0.82])
       .add(rb(0.62, 4.05, 0.5, 0.05), ST, [0, 2.02, 0.9]);
     for (const x of [-0.34, 0.34]) k.add(rb(0.09, 3.3, 0.12, 0.02), SH, [x, 1.75, 1.14]);
-    pane(k, 0, 2.35, 1.14, 0.3, 1.7, 0, '#6fb3e0');
+    pane(k, 0, 2.35, 1.14, 0.3, 1.7, 0, lit('#6fb3e0', '#ffd27a'));
     for (const y of [1.8, 2.3, 2.8]) k.add(box(0.32, 0.03, 0.02), WHITE, [0, y, 1.185]);
     k.add(rb(0.5, 0.8, 0.06, 0.03), '#7a1232', [0, 0.42, 1.16])
       .add(rb(1.9, 0.1, 0.5, 0.03), '#dccbae', [0, 0.05, 1.3])
       .rod([0, 4.05, 0.9], [0, 4.62, 0.9], 0.03, '#ffc62b')
       .rod([-0.15, 4.42, 0.9], [0.15, 4.42, 0.9], 0.03, '#ffc62b');
-    for (const z of [-1.7, -0.9, -0.1]) pane(k, 0.865, 1.6, z, 0.24, 0.8, Math.PI / 2, '#6fb3e0');
+    for (const z of [-1.7, -0.9, -0.1])
+      pane(k, 0.865, 1.6, z, 0.24, 0.8, Math.PI / 2, lit('#6fb3e0', '#ffd27a'));
     spot.put(k.mesh(), 0.4, -3.2);
     const b = new Kit();
     b.add(rb(2.6, 1.7, 1.4, 0.05), '#b9573f', [0, 0.85, 0])
       .add(rb(2.74, 0.14, 1.54, 0.04), ST, [0, 1.72, 0])
       .add(rb(0.8, 2.35, 1.5, 0.05), '#b9573f', [0, 1.17, 0.08])
       .add(cone(0.68, 0.8, 4), '#5f8f84', [0, 2.75, 0.08], [0, Math.PI / 4, 0])
-      .add(cyl(0.24, 0.24, 0.06, 24), WHITE, [0, 1.98, 0.85], [Math.PI / 2, 0, 0])
+      .add(cyl(0.24, 0.24, 0.06, 24), lit(WHITE, '#fff3cf'), [0, 1.98, 0.85], [Math.PI / 2, 0, 0])
       .rod([0, 1.98, 0.9], [0, 2.13, 0.9], 0.014, '#2a1a18')
       .rod([0, 1.98, 0.9], [0.1, 1.94, 0.9], 0.014, '#2a1a18')
       .add(rb(0.36, 0.62, 0.06, 0.03), '#7a1232', [0, 0.33, 0.84]);

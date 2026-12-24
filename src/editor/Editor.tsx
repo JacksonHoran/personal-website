@@ -13,6 +13,7 @@ import {
 import { fieldLabel, findChanges, same } from '@/content/changes';
 import { siteSchema, type SignKey } from '@/content/schema';
 import type { StopId } from '@/content/stops';
+import { useNight } from '@/site/ThemeToggle';
 import { ConflictDialog } from './ConflictDialog';
 import { EditorContext, fieldId, type EditorTools } from './context';
 import { HistoryDialog } from './HistoryDialog';
@@ -99,6 +100,8 @@ export function Editor(props: Props) {
 }
 
 function Workspace({ initial, local, signOut }: Props) {
+  // The preview has the button for day and night. Listening here lets the editor around it change too.
+  useNight();
   // A draft with no changes in it is not worth keeping or asking about.
   const [unfinished] = useState(() => {
     const saved = readDraft();

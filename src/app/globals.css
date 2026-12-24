@@ -1,23 +1,43 @@
+/* Each color has a day and a night version. The visitor's system picks one, unless they chose with the button. */
 :root {
-  --navy: #17263f;
+  color-scheme: light dark;
+  --paper: light-dark(#fff, #131c31);
+  --text: light-dark(#17263f, #e4eaf7);
+  --grey: light-dark(#5a6880, #a4b1cb);
+  --line: light-dark(#d5dbe8, #2f3d5c);
+  --mist: light-dark(#edf0f6, #24304c);
+  --link: light-dark(#1d469f, #9cbdff);
+  --button: light-dark(#fff, #24304c);
   --red: #c4362b;
-  --grey: #5a6880;
-  --line: #d5dbe8;
-  --mist: #edf0f6;
+  --red-text: light-dark(#c4362b, #ff8d7e);
+  --sky-top: light-dark(#ffd05c, #131630);
+  --sky-bottom: light-dark(#fff1cd, #434779);
   --display: var(--font-display), 'Arial Black', sans-serif;
   --body: var(--font-body), system-ui, sans-serif;
+}
+:root[data-theme='light'] {
   color-scheme: light;
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}
+/* Paper is always white */
+@media print {
+  :root,
+  :root[data-theme] {
+    color-scheme: light;
+  }
 }
 * {
   box-sizing: border-box;
   min-width: 0;
 }
 html {
-  background: #fff;
+  background: var(--paper);
 }
 body {
   margin: 0;
-  color: var(--navy);
+  color: var(--text);
   font: 16px/1.5 var(--body);
   -webkit-text-size-adjust: 100%;
 }
@@ -58,8 +78,8 @@ button,
   padding: 0 17px;
   border: 0;
   border-radius: 10px;
-  background: #fff;
-  color: var(--navy);
+  background: var(--button);
+  color: var(--text);
   font: 600 16px/1 var(--body);
   text-decoration: none;
   white-space: nowrap;
@@ -67,8 +87,8 @@ button,
 }
 button:hover,
 .btn:hover {
-  background: var(--navy);
-  color: #fff;
+  background: var(--text);
+  color: var(--paper);
 }
 .go {
   background: var(--red);
@@ -76,17 +96,92 @@ button:hover,
 }
 .go:hover {
   background: #98241b;
+  color: #fff;
 }
 .dark {
-  background: var(--navy);
-  color: #fff;
+  background: var(--text);
+  color: var(--paper);
 }
 .dark:hover {
   background: var(--red);
+  color: #fff;
 }
 :focus-visible {
-  outline: 3px solid var(--navy);
+  outline: 3px solid var(--text);
   outline-offset: 3px;
+}
+/* Both pictures lie on top of each other, and only one of them has a color. */
+.theme-toggle {
+  flex: none;
+  width: 44px;
+  padding: 0;
+}
+.theme-toggle svg {
+  width: 22px;
+}
+.theme-toggle .moon {
+  fill: light-dark(currentcolor, transparent);
+}
+.theme-toggle .sun {
+  fill: light-dark(transparent, currentcolor);
+  stroke: light-dark(transparent, currentcolor);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+/* Without JavaScript the colors still follow the system, but the buttons could not do anything. */
+@media (scripting: none) {
+  .theme-toggle,
+  .copy-email.btn,
+  .copy-email svg {
+    display: none;
+  }
+}
+
+.copy-email {
+  gap: 7px;
+}
+.copy-email svg {
+  flex: none;
+  width: 17px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* The message after a press, in the opposite colors of the page */
+.copied {
+  position: fixed;
+  z-index: 1;
+  right: 0;
+  bottom: 24px;
+  left: 0;
+  width: max-content;
+  max-width: calc(100% - 20px);
+  margin: 0 auto;
+}
+.copied > span {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 9px;
+  padding: 11px 18px;
+  border-radius: 12px;
+  background: var(--text);
+  color: var(--paper);
+  font: 400 16px/1.4 var(--body);
+  overflow-wrap: anywhere;
+  animation: arrive 0.25s ease-out;
+}
+/* One press or click selects the whole address. */
+.copied .address {
+  user-select: all;
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
 }
 .actions {
   display: flex;
@@ -125,13 +220,31 @@ button:hover,
   overflow-wrap: anywhere;
 }
 .resume a {
-  color: #1d469f;
+  color: var(--link);
   font-weight: 600;
+}
+/* Reads like the links below it. The space around it makes it big enough to tap, and takes no room. */
+.resume .copy-email {
+  min-height: 0;
+  margin: -10px -13px;
+  padding: 10px 13px;
+  background: none;
+  color: var(--link);
+  line-height: inherit;
+  text-align: left;
+  white-space: normal;
+  user-select: text;
+}
+.resume .copy-email:hover {
+  text-decoration: underline;
+}
+.resume .copy-email:focus-visible {
+  outline-offset: -10px;
 }
 .resume h2 {
   margin: 32px 0 4px;
   padding-bottom: 8px;
-  border-bottom: 3px solid var(--navy);
+  border-bottom: 3px solid var(--text);
   font-size: 26px;
 }
 .resume h2 + p {
@@ -197,11 +310,11 @@ button:hover,
   gap: 8px;
   margin-bottom: 28px;
 }
-.resume-actions .btn:not(.dark) {
+.resume-actions > :not(.dark, :hover) {
   background: var(--mist);
 }
-.resume-actions .btn:hover {
-  background: var(--navy);
+.resume-actions .theme-toggle {
+  margin-left: auto;
 }
 .resume-page .resume h1 {
   margin-right: 0;
@@ -215,7 +328,7 @@ button:hover,
   justify-items: center;
   gap: 12px;
   padding: 24px;
-  background: linear-gradient(#ffd05c, #fff1cd 74%);
+  background: linear-gradient(var(--sky-top), var(--sky-bottom) 74%);
   text-align: center;
 }
 .notice h1 {
@@ -233,6 +346,16 @@ button:hover,
 @media (max-width: 640px) {
   .resume h1 {
     font-size: 36px;
+  }
+}
+/* Room for the night button on the same line */
+@media (max-width: 380px) {
+  .resume-actions {
+    gap: 6px;
+  }
+  .resume-actions .btn {
+    padding: 0 10px;
+    font-size: 15px;
   }
 }
 @media print {
@@ -259,10 +382,20 @@ button:hover,
     gap: 14px;
     margin-top: 3px;
   }
-  .resume a {
+  .resume a,
+  .resume .copy-email {
     color: inherit;
     font-weight: 400;
     text-decoration: none;
+  }
+  .resume .copy-email {
+    margin: 0;
+    padding: 0;
+    font-size: inherit;
+  }
+  .copy-email svg,
+  .copied {
+    display: none;
   }
   .resume h2 {
     margin-top: 8px;
