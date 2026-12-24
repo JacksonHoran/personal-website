@@ -2,6 +2,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 import site from '../../content/site.json' with { type: 'json' };
+import { hasPhoneNumber } from '../../src/content/phone';
 import { ownerSettings } from '../support/servers';
 
 /** Searches everything a visitor can download: the built files, and each public page as it is served. */
@@ -32,9 +33,18 @@ test('visitors cannot download a phone number, a draft or a secret', async ({ re
   expect(placesWith(found, 'M.J. Coakley Landscape')).toContain('/');
 
   expect(
-    placesWith(found, /(?<![\w.])(\+?1[-. ])?\(?[2-9]\d{2}\)?[-. ]\d{3}[-. ]\d{4}(?![\w.])/),
+    placesWith(
+      found,
+      /(?<![\w.])(\+?1[-. ])?\(?[2-9]\d{2}\)?[-. \u00a0\u2010-\u2015]{1,3}\d{3}[-. \u00a0\u2010-\u2015]{1,3}\d{4}(?![\w.])/,
+    ),
     'phone numbers',
   ).toEqual([]);
+  // Ten digits in a row are common in code, so those are only looked for in what people read.
+  for (const page of ['/', '/resume']) {
+    const words = found.get(page)!.replace(/<(script|style)\b.*?<\/\1>|<[^>]*>/gs, '\n');
+    expect(words).toContain(site.person.name);
+    expect(hasPhoneNumber(words), `a phone number on ${page}`).toBe(false);
+  }
   expect(placesWith(found, /["'(]tel:\+?\d/), 'phone links').toEqual([]);
 
   const shown = JSON.stringify([

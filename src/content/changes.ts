@@ -21,6 +21,50 @@ export function findChanges(from: SiteContent, to: SiteContent): Change[] {
   return changes;
 }
 
+/**
+ * The choices to offer when a draft and the published version both moved on from the same start. Most are single
+ * fields. Items of a list have no names of their own, only positions, so a list that was reordered is one choice
+ * as a whole. Otherwise my bullets could end up under someone else's job.
+ */
+export function findConflicts(start: SiteContent, published: SiteContent, draft: SiteContent): Change[] {
+  const conflicts: Change[] = [];
+  const compare = (base: unknown, theirs: unknown, mine: unknown, path: string, inList: boolean) => {
+    if (same(theirs, mine)) return;
+    const lists = [base, theirs, mine].filter((v): v is unknown[] => Array.isArray(v));
+    const moved = lists.some((a, i) => lists.slice(i + 1).some((b) => hasMoved(a, b)));
+    // They put another item in this place, or renamed it, and I worked on the one that was here.
+    const replaced =
+      inList &&
+      itemName(theirs) !== itemName(base) &&
+      itemName(theirs) !== itemName(mine) &&
+      !same(mine, base);
+    const keys = moved || replaced ? null : sharedKeys(theirs, mine);
+    if (!keys) {
+      conflicts.push({ path, label: fieldLabel(path, draft), from: theirs, to: mine });
+      return;
+    }
+    const isList = Array.isArray(mine);
+    for (const key of keys)
+      compare(at(base, key), at(theirs, key), at(mine, key), path ? `${path}.${key}` : key, isList);
+  };
+  compare(start, published, draft, '', false);
+  return conflicts;
+}
+
+/** What tells one item of a list from another: its title and organization, its label, or the text itself. */
+function itemName(item: unknown): string {
+  if (!isObject(item)) return String(item);
+  return JSON.stringify([item.id ?? item.title ?? item.heading ?? item.label, item.organization]);
+}
+
+/** Whether something in one list sits at a different place in the other. */
+const hasMoved = (a: unknown[], b: unknown[]) =>
+  // Two jobs can have the same name, so an exact copy at another place counts as well.
+  [itemName, (item: unknown) => JSON.stringify(item)].some((read) => {
+    const there = b.map(read);
+    return a.map(read).some((item, i) => there[i] !== item && there.includes(item));
+  });
+
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
 const at = (v: unknown, key: string) => (isObject(v) ? v[key] : undefined);
 
@@ -91,7 +135,7 @@ export function fieldLabel(path: string, content: SiteContent): string {
   if (area === 'seo') return `Sharing: ${nameOf([key])}`;
   if (area === 'ui') return `Label: ${UI_LABELS[key as UiKey] ?? key}`;
   if (area === 'signs') return `Sign: ${SIGN_LABELS[key as SignKey] ?? key}`;
-  if (area === 'billboards') return `Billboard ${Number(key) + 1}: ${nameOf(rest)}`;
+  if (area === 'billboards') return key ? `Billboard ${Number(key) + 1}: ${nameOf(rest)}` : 'Billboards';
   if (area === 'stops') {
     const stop = content.stops[Number(key)];
     const inSky = rest[0] === 'sky';

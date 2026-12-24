@@ -1,5 +1,5 @@
 import 'server-only';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { access, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 // Only the development server ever imports this file. Production builds drop it.
@@ -14,3 +14,12 @@ export async function writeLocalFile(relative: string, data: string | Uint8Array
   await mkdir(path.dirname(file), { recursive: true });
   await writeFile(file, data);
 }
+
+export const localFileExists = (relative: string) =>
+  access(path.join(root(), relative)).then(
+    () => true,
+    () => false,
+  );
+
+/** Deletes a file inside the project, if it is there. */
+export const deleteLocalFile = (relative: string) => rm(path.join(root(), relative), { force: true });

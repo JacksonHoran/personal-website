@@ -24,7 +24,8 @@ function StopList({ onPick }: Pick<Props, 'onPick'>) {
   return (
     <>
       <p className="hint">
-        Pick a stop to ride there and edit it. Switching a stop off hides its words. The landmark stays.
+        Pick a stop to ride there and edit it. Switching a stop off hides its words and empties its signs. The
+        landmark stays. A stop without a card is scenery, so it keeps its signs.
       </p>
       <ol className="stop-list">
         {draft.stops.map((s, i) => (

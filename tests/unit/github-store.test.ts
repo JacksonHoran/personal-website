@@ -40,6 +40,33 @@ test('publishes content and uploads together in one commit, and touches nothing 
   expect(github.commits.get(github.head)!.message).toContain('Edit site: Profile: name and 1 more');
 });
 
+test('deletes uploads the site no longer uses, in the same commit, and no other file', async () => {
+  const live = open();
+  const pdf = '/uploads/resume-0123456789.pdf';
+  const photo = '/uploads/photo-1a2b3c4d5e.webp';
+  let version = (await live.read()).version;
+  const uploads = [
+    await live.upload(pdf, Buffer.from('pdf')),
+    await live.upload(photo, Buffer.from('photo')),
+  ];
+  const both = setAt(setAt(content, 'resume.pdf', pdf), 'stops.9.card.image', { src: photo, alt: 'A photo' });
+  version = await live.publish(both, version, uploads);
+  // Someone put this one there by hand, so it is not the editor's to delete.
+  github.commitFiles({ 'public/uploads/by-hand.txt': 'Mine' }, 'By hand');
+  const before = github.head;
+  version = await live.publish(setAt(both, 'resume.pdf', undefined), version, []);
+  expect(github.commits.get(github.head)!.parent).toBe(before);
+  expect(github.read(`public${pdf}`)).toBeNull();
+  expect(github.read(`public${photo}`)!.toString()).toBe('photo');
+  expect(github.read('public/uploads/by-hand.txt')!.toString()).toBe('Mine');
+  // A file that is already gone does not stop a publish.
+  const files = { ...github.files() };
+  delete files[`public${photo}`];
+  github.trees.set(github.commits.get(github.head)!.tree, files);
+  await live.publish(content, version, []);
+  expect(github.read('content/site.json')!.toString()).toBe(first);
+});
+
 test('refuses to overwrite a change made somewhere else, and hands back that version', async () => {
   const live = open();
   const { version } = await live.read();

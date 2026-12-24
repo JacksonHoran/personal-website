@@ -10,6 +10,13 @@ export class PlainError extends Error {
   }
 }
 
+/** The content points to an upload that is not stored, which would show as a broken image or a dead link. */
+export class MissingFileError extends PlainError {
+  constructor(path: string) {
+    super(`The file ${path.split('/').pop()} is missing. Choose it again, or remove it.`);
+  }
+}
+
 /** The content changed somewhere else since the editor opened it. */
 export class ConflictError extends PlainError {
   constructor(readonly current: Published) {

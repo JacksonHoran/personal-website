@@ -9,6 +9,10 @@ test('opens, rides and shows the résumé', async ({ page }) => {
   page.on('console', (m) => {
     if (m.type() === 'error') problems.push(m.text());
   });
+  // Only Vercel has the script that counts visits. Here its address would be an error in the console.
+  await page.route('**/_vercel/insights/script.js', (route) =>
+    route.fulfill({ contentType: 'text/javascript', body: '' }),
+  );
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(site.person.name);
   await expect(page.locator('.ride.ready, .no-3d')).toBeVisible({ timeout: 45_000 });

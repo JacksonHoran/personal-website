@@ -132,7 +132,12 @@ export class FakeGitHub {
       return [201, { sha: this.addBlob(Buffer.from(String(body.content), 'base64')) }];
     if (method === 'POST' && path === 'git/trees') {
       const files = { ...this.trees.get(String(body.base_tree)) };
-      for (const entry of body.tree as { path: string; content?: string; sha?: string }[]) {
+      for (const entry of body.tree as { path: string; content?: string; sha?: string | null }[]) {
+        if (entry.sha === null) {
+          if (!(entry.path in files)) return [422, { message: 'GitRPC::BadObjectState' }];
+          delete files[entry.path];
+          continue;
+        }
         const mark = entry.content === undefined ? entry.sha! : this.addBlob(Buffer.from(entry.content));
         if (!this.blobs.has(mark)) return [422, { message: 'Unknown blob' }];
         files[entry.path] = mark;

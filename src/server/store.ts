@@ -19,7 +19,10 @@ export interface HistoryEntry {
 export interface ContentStore {
   read(): Promise<Published>;
   upload(path: string, data: Uint8Array): Promise<StoredUpload>;
-  /** Saves everything at once. Throws a ConflictError if `base` is no longer the current version. */
+  /**
+   * Saves everything at once. Throws a ConflictError if `base` is no longer the current version. Uploads that
+   * the site no longer uses are deleted, because anyone who knows the address could still open them.
+   */
   publish(content: SiteContent, base: string, uploads: StoredUpload[]): Promise<string>;
   history(): Promise<HistoryEntry[]>;
   readOld(id: string): Promise<Published>;

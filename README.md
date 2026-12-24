@@ -46,8 +46,8 @@ The fields are on the left. The real site is on the right and changes as you typ
 - **Undo.** Use the arrows at the top, or `Cmd` and `Z`.
 - **Link a résumé entry.** Each entry has an optional **Link**, such as a project's code or a live demo. Visitors see it next to the organization, on the page and in the PDF.
 - **Colors at night.** You only choose the colors for the day. The night sky at each stop is made from them. Press the moon in the preview to look at it.
-- **Hide something.** Each stop and each résumé entry has a switch. Hidden stops keep their landmark but lose their words. Visitors cannot find hidden text, even in the page's source.
-- **Your draft is safe.** It stays in this browser, even if you close the tab. It does not follow you to another browser or computer.
+- **Hide something.** Each stop and each résumé entry has a switch. Hidden stops keep their landmark but lose their words, and their signs go blank. Visitors cannot find hidden text, even in the page's source. Stops without a card, such as Fenway Park, are scenery. Their signs always show, so change or clear those under **Signs and billboards**.
+- **Your draft is safe.** It stays in this browser, even if you close the tab, and all its tabs show the same draft. It does not follow you to another browser or computer. Signing out keeps the draft and the files in it, so on a computer you share, press **Discard all changes** first.
 - **Make it live.** Press **Review and publish**, read the list of changes, then press **Publish**. It takes about one to two minutes. The window tells you when visitors can see it.
 
 If the site changed somewhere else since you started, the editor shows both versions and asks which one to keep. It never overwrites anything quietly.
@@ -64,6 +64,8 @@ The text gets up to 8% smaller if that keeps the résumé on one page. Emoji are
 If you would rather give visitors a PDF you made elsewhere, upload it under **Files**. It replaces the one the site makes, and it does not change when you edit your résumé.
 
 > **Before you upload a résumé PDF:** if the PDF has your phone number or street address on it, everyone will be able to see them. Upload a copy without them.
+
+When you remove or replace a PDF or an image and publish, the old file is deleted from the site. It stays in the history of your private repository, and in Vercel's older deployments until you delete those.
 
 ## Put it online
 
@@ -155,7 +157,7 @@ From then on, open the editor at the new address. Signing in at the old one no l
 
 ## Undo a bad publish
 
-**The usual way.** Open `/edit`, then **History**. Press **Restore** next to the version you want. It loads as a draft, so you can look at it first. Then publish it.
+**The usual way.** Open `/edit`, then **History**. Press **Restore** next to the version you want. It loads as a draft, so you can look at it first. Then publish it. If that version used a PDF or an image that you removed since, the editor asks you to choose the file again.
 
 **If the editor does not open.** On GitHub, open the repository, then **Commits**. Open the bad commit and use **Revert**, or edit `content/site.json` by hand. Vercel publishes the fix by itself.
 

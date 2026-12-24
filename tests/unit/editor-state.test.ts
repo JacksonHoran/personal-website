@@ -61,3 +61,30 @@ test('loading an old version can be undone', () => {
   expect(loaded.draft.person.name).toBe('Old');
   expect(editorReducer(loaded, { type: 'undo' }).draft.person.name).toBe('Mine');
 });
+
+const image = 'stops.9.card.image';
+const finished = (src: string): EditorAction => ({
+  type: 'update',
+  path: image,
+  change: (value) => ({ src, alt: (value as { alt: string } | undefined)?.alt ?? '' }),
+});
+
+test('an image that is ready late keeps the description typed meanwhile', () => {
+  const alt = { type: 'set', path: `${image}.alt`, value: 'Typed meanwhile', time: 0 } as const;
+  const { draft } = run(finished('/uploads/a-1.webp'), alt, finished('/uploads/b-2.webp'));
+  expect(draft.stops[9]!.card!.image).toEqual({ src: '/uploads/b-2.webp', alt: 'Typed meanwhile' });
+});
+
+test('an image that is ready after its card was removed changes nothing', () => {
+  const removed = run({ type: 'set', path: 'stops.9.card', value: undefined, time: 0 });
+  expect(editorReducer(removed, finished('/uploads/a-1.webp'))).toBe(removed);
+});
+
+test('following another tab takes over its draft, and undo brings back what was here', () => {
+  const theirs = { ...content, person: { ...content.person, name: 'Theirs' } };
+  const base = { content, version: 'v2' };
+  const followed = run(type('Mine', 0), { type: 'follow', base, draft: theirs });
+  expect(followed.base).toBe(base);
+  expect(followed.draft).toBe(theirs);
+  expect(editorReducer(followed, { type: 'undo' }).draft.person.name).toBe('Mine');
+});

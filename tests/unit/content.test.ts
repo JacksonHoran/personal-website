@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import site from '@content/site.json';
-import { fieldLabel, findChanges, valueText } from '@/content/changes';
+import { fieldLabel, findChanges, findConflicts, valueText } from '@/content/changes';
 import {
   DAYLIGHT_LUMINANCE,
   LARGE_TEXT_CONTRAST,
@@ -87,6 +87,21 @@ describe('what the rules refuse', () => {
     'the phone number in "%s"',
     (text) => expect(refused('resume.interests', text)).toMatch(/phone/),
   );
+  test.each([
+    ['6175550134'],
+    ['+16175550134'],
+    ['617\u2013555\u20130134'],
+    ['617\u2011555\u20110134'],
+    ['Call 617 - 555 - 0134'],
+    ['617\u00a0555\u00a00134'],
+    ['(617)5550134'],
+    ['617\u200b5550134'],
+    ['\uff16\uff11\uff17 555 0134'],
+  ])('the phone number in %j', (text) => expect(refused('resume.interests', text)).toMatch(/phone/));
+  test.each([['000000000'], ['1234567890123'], ['2019 - 2023'], ['1,083 miles'], ['0123456789']])(
+    'but not the number in "%s"',
+    (text) => expect(refused('resume.interests', text)).toBeNull(),
+  );
   test('a phone number with formatting inside it', () => {
     expect(refused('resume.interests', '617-**555**-0134')).toMatch(/phone/);
     expect(refused(`stops.${stopAt('medway')}.card.body`, '*617* 555-0134')).toMatch(/phone/);
@@ -115,6 +130,22 @@ describe('what visitors receive', () => {
     const sent = JSON.stringify(publicContent(draft));
     expect(sent).not.toContain('SECRET');
     expect(careerStops(publicContent(draft))).not.toContain(stopAt('wall'));
+  });
+  test('has no words on the signs of a hidden stop', () => {
+    let draft = setAt(content, 'signs.internship', 'SECRET SIGN');
+    draft = setAt(draft, 'billboards.0', { heading: 'SECRET BOARD', lines: ['SECRET LINE'] });
+    expect(publicContent(draft).signs.internship).toBe('SECRET SIGN');
+    draft = setAt(draft, `stops.${stopAt('internship')}.visible`, false);
+    draft = setAt(draft, `stops.${stopAt('skills')}.visible`, false);
+    const sent = publicContent(draft);
+    expect(JSON.stringify(sent)).not.toContain('SECRET');
+    expect(sent.billboards).toHaveLength(3);
+    expect(sent.signs.rockWall).toBe(content.signs.rockWall);
+  });
+  test('keeps the signs of scenery, which never had a card', () => {
+    const { signs } = publicContent(content);
+    expect(content.stops[stopAt('fenway')]!.visible).toBe(false);
+    expect(signs).toEqual(content.signs);
   });
   test('keeps every place on the planet, so the road has no hole', () => {
     expect(publicContent(content).stops.map((s) => s.id)).toEqual([...STOP_IDS]);
@@ -162,6 +193,48 @@ describe('reading and changing fields', () => {
     expect(fieldLabel('stops.2.sky.text', content)).toBe('Medway house: banner color');
     expect(valueText([{ value: '94%', label: 'on time' }])).toBe('94%, on time');
     expect(valueText(undefined)).toBe('(empty)');
+  });
+});
+
+describe('a draft and a published version that both changed', () => {
+  const jobs = content.resume.experience;
+  const paths = (published: SiteContent, draft: SiteContent) =>
+    findConflicts(content, published, draft).map((c) => c.path);
+
+  test('are compared field by field while the items stay in place', () => {
+    const published = setAt(content, 'resume.experience.1.bullets.0', 'Theirs');
+    const draft = setAt(setAt(content, 'resume.experience.0.bullets.0', 'Mine'), 'person.name', 'Me');
+    expect(paths(published, draft)).toEqual([
+      'person.name',
+      'resume.experience.0.bullets.0',
+      'resume.experience.1.bullets.0',
+    ]);
+  });
+  test('are compared list by list when one of them moved an item', () => {
+    const swapped = setAt(content, 'resume.experience', [jobs[1], jobs[0], ...jobs.slice(2)]);
+    const edited = setAt(content, 'resume.experience.0.bullets.0', 'Mine');
+    expect(paths(swapped, edited)).toEqual(['resume.experience']);
+    expect(paths(edited, swapped)).toEqual(['resume.experience']);
+    expect(findConflicts(content, swapped, edited)[0]!.label).toBe('Résumé: experience');
+  });
+  test('also when the moved items have the same name', () => {
+    const twin = { ...jobs[0]!, dates: 'Later', bullets: ['The second time'] };
+    const start = setAt(content, 'resume.experience', [jobs[0], twin]);
+    const swapped = setAt(content, 'resume.experience', [twin, jobs[0]]);
+    const edited = setAt(start, 'resume.experience.0.bullets.0', 'Mine');
+    expect(findConflicts(start, swapped, edited).map((c) => c.path)).toEqual(['resume.experience']);
+  });
+  test('are compared as whole items when another item took the place of the one I changed', () => {
+    const other = { ...jobs[0]!, title: 'Another job', organization: 'Elsewhere', bullets: ['Other work'] };
+    const published = setAt(content, 'resume.experience.0', other);
+    const draft = setAt(content, 'resume.experience.0.dates', 'Mine');
+    expect(paths(published, draft)).toEqual(['resume.experience.0']);
+  });
+  test('name the billboards when those moved', () => {
+    const [a, b, c] = content.billboards;
+    const swapped = setAt(content, 'billboards', [b, a, c]);
+    const draft = setAt(content, 'billboards.0.lines.0', 'Mine');
+    expect(findConflicts(content, swapped, draft).map((x) => x.label)).toEqual(['Billboards']);
   });
 });
 

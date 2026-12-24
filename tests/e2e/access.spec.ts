@@ -1,7 +1,8 @@
 import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { encode } from '@auth/core/jwt';
 import { expect, test, type APIRequestContext } from '@playwright/test';
-import { LIVE } from '../support/servers';
+import { LIVE, OWNER_ID, ownerSettings } from '../support/servers';
 
 const content = readFileSync('content/site.json', 'utf8');
 const VERSION = 'a'.repeat(40);
@@ -46,6 +47,20 @@ test('a made-up session is not a session', async ({ page, request, context }) =>
   ]);
   expect((await page.goto('/edit'))!.status()).toBe(401);
   expect((await request.get('/api/edit/history')).status()).toBe(401);
+});
+
+test('a session cannot be renewed past twelve hours', async ({ playwright }) => {
+  const name = 'authjs.session-token';
+  const visit = async (hoursAgo: number) => {
+    const token = { githubId: OWNER_ID, signedInAt: Date.now() - hoursAgo * 60 * 60 * 1000 };
+    const value = await encode({ token, secret: ownerSettings.AUTH_SECRET, salt: name });
+    const request = await playwright.request.newContext({ extraHTTPHeaders: { cookie: `${name}=${value}` } });
+    const session = await request.get(`${LIVE}/api/auth/session`);
+    const live = await request.get(`${LIVE}/api/edit/live`);
+    return [await session.json(), live.status()] as const;
+  };
+  expect(await visit(11)).toEqual([expect.objectContaining({ githubId: OWNER_ID }), 200]);
+  expect(await visit(13)).toEqual([null, 401]);
 });
 
 test('pages carry the security headers, and only the preview can be framed', async ({ request }) => {

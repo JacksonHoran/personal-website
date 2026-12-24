@@ -1,7 +1,8 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import type { SiteContent } from '@/content/schema';
+import { shownSigns } from '@/content/view';
 import { EditContext } from '@/site/edit-context';
 import { Site, type SiteHandle } from '@/site/Site';
 import { undoKey, type FromPreview, type ToPreview, type View } from './messages';
@@ -96,7 +97,9 @@ export function Preview() {
     if (field) select(field);
   };
 
-  if (!shown) return null;
+  // Everything else about a hidden stop is left out by the site itself.
+  const content = useMemo(() => shown && { ...shown.content, ...shownSigns(shown.content) }, [shown]);
+  if (!shown || !content) return null;
   return (
     <EditContext value={{ files: shown.files }}>
       <div
@@ -104,7 +107,7 @@ export function Preview() {
         onPointerDownCapture={(e) => (pressed.current = { x: e.clientX, y: e.clientY, onSign: false })}
         onClickCapture={onClick}
       >
-        <Site content={shown.content} onReady={onReady} onSign={onSign} />
+        <Site content={content} onReady={onReady} onSign={onSign} />
       </div>
     </EditContext>
   );

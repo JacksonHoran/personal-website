@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { findChanges, same, valueText } from '@/content/changes';
+import { findConflicts, same, valueText, type Change } from '@/content/changes';
 import { getAt, setAt } from '@/content/paths';
 import type { SiteContent } from '@/content/schema';
 import { Dialog } from './Dialog';
@@ -17,19 +17,15 @@ interface Props {
 
 /** Shows my draft next to what someone or something else published, and lets me pick field by field. */
 export function ConflictDialog({ base, draft, current, onChoose, onClose }: Props) {
-  const rows = useMemo(() => findChanges(current.content, draft), [current, draft]);
+  const rows = useMemo(() => findConflicts(base, current.content, draft), [base, current, draft]);
+  const [picked, setPicked] = useState<ReadonlyMap<string, boolean>>(new Map());
   // A field I never touched keeps the published text. Anything I typed starts out as mine.
-  const [mine, setMine] = useState(
-    () => new Set(rows.filter((r) => !same(getAt(base, r.path), r.to)).map((r) => r.path)),
-  );
-  const pick = (path: string, isMine: boolean) => {
-    const next = new Set(mine);
-    if (isMine) next.add(path);
-    else next.delete(path);
-    setMine(next);
-  };
+  const isMine = ({ path, to }: Change) => picked.get(path) ?? !same(getAt(base, path), to);
+  const pick = (paths: string[], mine: boolean) =>
+    setPicked(new Map([...picked, ...paths.map((path) => [path, mine] as const)]));
+  const everything = rows.map((r) => r.path);
   const choose = () => {
-    const chosen = rows.filter((r) => mine.has(r.path));
+    const chosen = rows.filter(isMine);
     onChoose(chosen.reduce((content, r) => setAt(content, r.path, r.to), current.content));
   };
   return (
@@ -39,10 +35,10 @@ export function ConflictDialog({ base, draft, current, onChoose, onClose }: Prop
       onClose={onClose}
       actions={
         <>
-          <button type="button" onClick={() => setMine(new Set(rows.map((r) => r.path)))}>
+          <button type="button" onClick={() => pick(everything, true)}>
             Use all of mine
           </button>
-          <button type="button" onClick={() => setMine(new Set())}>
+          <button type="button" onClick={() => pick(everything, false)}>
             Use all published
           </button>
           <button type="button" className="go" onClick={choose}>
@@ -56,27 +52,32 @@ export function ConflictDialog({ base, draft, current, onChoose, onClose }: Prop
         keep for each difference, then publish as usual.
       </p>
       <ul className="versions">
-        {rows.map(({ path, label, from, to }) => (
-          <li key={path}>
+        {rows.map((row) => (
+          <li key={row.path}>
             <fieldset>
-              <legend>{label}</legend>
+              <legend>{row.label}</legend>
               <label>
                 <input
                   type="radio"
-                  name={path}
-                  checked={!mine.has(path)}
-                  onChange={() => pick(path, false)}
+                  name={row.path}
+                  checked={!isMine(row)}
+                  onChange={() => pick([row.path], false)}
                 />
                 <span>
                   <small>Published</small>
-                  {valueText(from)}
+                  {valueText(row.from)}
                 </span>
               </label>
               <label>
-                <input type="radio" name={path} checked={mine.has(path)} onChange={() => pick(path, true)} />
+                <input
+                  type="radio"
+                  name={row.path}
+                  checked={isMine(row)}
+                  onChange={() => pick([row.path], true)}
+                />
                 <span>
                   <small>Your draft</small>
-                  {valueText(to)}
+                  {valueText(row.to)}
                 </span>
               </label>
             </fieldset>

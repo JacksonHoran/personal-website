@@ -9,6 +9,8 @@ export interface EditorTools {
   draft: SiteContent;
   /** Changes a field. A change that stands alone is its own step for undo. */
   edit(path: string, value: unknown, alone?: boolean): void;
+  /** Changes a field from what it holds at that moment, for work that takes a while. */
+  update(path: string, change: (value: unknown) => unknown): void;
   /** What is wrong with each field, by its address. */
   problems: Map<string, string>;
   /** A field got the keyboard, so the preview should show it. */
@@ -30,11 +32,14 @@ export function useEditor() {
 }
 
 export function useField<T>(path: string) {
-  const { draft, edit, problems, focus } = useEditor();
+  const { draft, edit, update, problems, focus } = useEditor();
   return {
     value: getAt(draft, path) as T | undefined,
     problem: problems.get(path),
     set: (value: T | undefined, alone?: boolean) => edit(path, value, alone),
+    /** Like `set`, for work that takes a while. The field may have changed or gone in the meantime. */
+    update: (change: (value: T | undefined) => T | undefined) =>
+      update(path, (value) => change(value as T | undefined)),
     onFocus: () => focus(path),
   };
 }

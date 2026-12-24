@@ -27,3 +27,9 @@ export function usedUploads(content: SiteContent): string[] {
   const all = [...images, content.seo.shareImage, content.resume.pdf];
   return [...new Set(all.filter((path) => path !== undefined))];
 }
+
+/** The uploaded files that one version points to and another does not. */
+export function uploadsOnlyIn(content: SiteContent, other: SiteContent): string[] {
+  const elsewhere = new Set(usedUploads(other));
+  return usedUploads(content).filter((path) => !elsewhere.has(path));
+}

@@ -245,6 +245,13 @@ test('hiding a stop removes its words, and colors warn when they are hard to rea
   await expect(preview.locator('.card')).toBeHidden();
   await expect(preview.getByRole('button', { name: 'Ride to Foreman' })).toHaveCount(0);
   await expect(preview.locator('canvas')).toHaveAttribute('data-stop', 'medway');
+  // Its signs go blank with it, and the editor says so. What was typed stays for later.
+  await button(page, 'All stops').click();
+  await page.getByRole('button', { name: /^Office/ }).click();
+  await page.getByRole('switch', { name: 'Show this stop' }).click();
+  await button(page, 'Signs and billboards').click();
+  await expect(page.getByText('Blank for now, because Office is switched off.')).toBeVisible();
+  await expect(page.locator('[id="field:signs.internship"]')).toHaveValue(saved().signs.internship);
 });
 
 test('shows the site at phone size', async ({ page }) => {

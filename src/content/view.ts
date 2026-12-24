@@ -1,4 +1,5 @@
-import type { Card, Entry, SiteContent, Stop } from './schema';
+import type { Card, Entry, SceneText, SignKey, SiteContent, Stop } from './schema';
+import { BILLBOARD_PLACE, SIGN_PLACES, type StopId } from './stops';
 
 /** Small questions about the content that the site, the scene and the editor all ask. */
 
@@ -48,12 +49,34 @@ export const publicResume = (resume: SiteContent['resume']): SiteContent['resume
 });
 
 /**
+ * Whether switching a stop off also emptied its signs. A stop without a card is scenery. It is switched off to
+ * begin with, and its signs are part of the view.
+ */
+export const hasBlankSigns = (content: Pick<SiteContent, 'stops'>, place: StopId) =>
+  content.stops.some((stop) => stop.id === place && !stop.visible && stop.card !== undefined);
+
+/** The words painted in the 3D world, without those of hidden stops. */
+export function shownSigns(content: SiteContent): SceneText {
+  const signs = Object.entries(content.signs).map(([key, words]) => [
+    key,
+    hasBlankSigns(content, SIGN_PLACES[key as SignKey]) ? '' : words,
+  ]);
+  return {
+    signs: Object.fromEntries(signs) as SiteContent['signs'],
+    billboards: hasBlankSigns(content, BILLBOARD_PLACE)
+      ? content.billboards.map(() => ({ heading: '', lines: [] }))
+      : content.billboards,
+  };
+}
+
+/**
  * What the public may receive. Everything hidden is removed on the server, so it cannot be found by reading
  * the page source.
  */
 export function publicContent(content: SiteContent): SiteContent {
   return {
     ...content,
+    ...shownSigns(content),
     stops: content.stops.map((stop) =>
       stop.visible ? stop : { id: stop.id, visible: false, sky: stop.sky },
     ),

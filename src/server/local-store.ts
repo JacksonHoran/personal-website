@@ -1,6 +1,7 @@
 import 'server-only';
-import { readLocalSite, writeLocalFile } from './local-files';
-import { ConflictError, PlainError } from './plain-error';
+import { uploadsOnlyIn, usedUploads } from '@/content/uploads';
+import { deleteLocalFile, localFileExists, readLocalSite, writeLocalFile } from './local-files';
+import { ConflictError, MissingFileError, PlainError } from './plain-error';
 import type { ContentStore } from './store';
 import { contentFile, fileVersion, parseContentFile } from './version';
 
@@ -14,8 +15,11 @@ export const localStore: ContentStore = {
   async publish(content, base) {
     const current = await this.read();
     if (current.version !== base) throw new ConflictError(current);
+    for (const path of usedUploads(content))
+      if (!(await localFileExists(`public${path}`))) throw new MissingFileError(path);
     const text = contentFile(content);
     await writeLocalFile('content/site.json', text);
+    for (const path of uploadsOnlyIn(current.content, content)) await deleteLocalFile(`public${path}`);
     return fileVersion(text);
   },
   history: async () => [],
