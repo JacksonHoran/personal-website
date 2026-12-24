@@ -4,7 +4,7 @@
     "name": "Jackson Horan",
     "tagline": "Computer science at Loyola University Chicago, class of 2027",
     "location": "Holliston, MA",
-    "email": "jacksonhoran1@gmail.com",
+    "email": "Jacksonhoran1@gmail.com",
     "linkedin": "https://www.linkedin.com/in/jacksonhoran",
     "github": "https://github.com/JacksonHoran"
   },
@@ -16,8 +16,8 @@
     "start": "Start the ride",
     "loading": "Loading the ride",
     "keepRiding": "Keep riding",
-    "readResume": "Read the résumé",
-    "resume": "Résumé",
+    "readResume": "Read my resume",
+    "resume": "Resume",
     "linkedin": "LinkedIn",
     "email": "Email",
     "github": "GitHub",
@@ -56,23 +56,13 @@
       },
       "card": {
         "heading": "Jackson Horan",
-        "organization": "Computer science student, Loyola University Chicago",
-        "body": "From Massachusetts, now in Chicago. I write code, build projects and lead teams that finish on time.",
-        "stats": [
-          {
-            "value": "3.9",
-            "label": "GPA"
-          },
-          {
-            "value": "May 2027",
-            "label": "graduation"
-          }
-        ]
+        "body": "Massachusetts native studying in Chicago. I write code, build projects, and lead teams that deliver on time.",
+        "contact": false
       }
     },
     {
       "id": "fenway",
-      "visible": true,
+      "visible": false,
       "sky": {
         "top": "#7fd0f2",
         "bottom": "#e2f6ff",
@@ -90,9 +80,8 @@
       },
       "card": {
         "heading": "Foreman",
-        "organization": "M.J. Coakley Landscape, Medway, MA",
-        "dates": "May 2024 to August 2025, seasonal",
-        "body": "Led teams of 3 to 6 people and brought six new employees on board.",
+        "organization": "M.J. Coakley Landscape",
+        "body": "Leading teams came early for me, and so did the results.",
         "stats": [
           {
             "value": "94%",
@@ -111,7 +100,7 @@
     },
     {
       "id": "washington",
-      "visible": true,
+      "visible": false,
       "sky": {
         "top": "#93b7f0",
         "bottom": "#ebf2ff",
@@ -120,7 +109,7 @@
     },
     {
       "id": "atlantic",
-      "visible": true,
+      "visible": false,
       "sky": {
         "top": "#8fdcea",
         "bottom": "#fdf6dc",
@@ -129,8 +118,7 @@
     },
     {
       "id": "west",
-      "visible": true,
-      "banner": "Off To College",
+      "visible": false,
       "sky": {
         "top": "#ffd98c",
         "bottom": "#fff6dc",
@@ -151,11 +139,15 @@
         "heading": "B.S. in Computer Science",
         "organization": "Loyola University Chicago",
         "dates": "Expected May 2027",
-        "body": "Coursework in programming languages, machine learning, data structures and algorithms, computer security, discrete structures, and probability and statistics.",
+        "body": "My computer science degree is teaching me the fundamentals, from how algorithms work to how systems fit together.",
         "stats": [
           {
             "value": "3.9",
-            "label": "GPA out of 4.0"
+            "label": "GPA"
+          },
+          {
+            "value": "4.0",
+            "label": "Major GPA"
           }
         ]
       }
@@ -163,8 +155,8 @@
     {
       "id": "wall",
       "visible": true,
-      "banner": "Halas rock wall",
-      "timelineLabel": "Crew Lead",
+      "banner": "Rock Wall Lead",
+      "timelineLabel": "Rock Wall Lead",
       "sky": {
         "top": "#a7dcd8",
         "bottom": "#f2fbea",
@@ -172,13 +164,12 @@
       },
       "card": {
         "heading": "Rock Wall Lead",
-        "organization": "Halas Recreation Center, Chicago, IL",
-        "dates": "August 2024 to present",
-        "body": "Supervise 4 to 5 route setters each week as we plan, build and test new routes. Asked climbers what kept them off the top ropes, which helped double usage from Spring to Fall 2025.",
+        "organization": "Halas Recreation Center",
+        "body": "I co-lead the crew that sets the climbing wall each week. Together, we double top rope usage in under a year.",
         "stats": [
           {
-            "value": "100%",
-            "label": "increase in top-rope use"
+            "value": "13",
+            "label": "staff managed"
           },
           {
             "value": "100+",
@@ -199,37 +190,42 @@
       },
       "card": {
         "heading": "Alpha Kappa Psi",
-        "organization": "Member, Gamma Iota chapter, Chicago, IL",
-        "dates": "September 2025 to present",
-        "body": "Completed a rigorous program in leadership, communication and public speaking, with mock interviews, corporate presentations, networking events and alumni outreach.",
-        "stats": [
-          {
-            "value": "7 weeks",
-            "label": "of professional development"
-          }
-        ]
+        "organization": "Gamma Iota chapter",
+        "dates": "Since September 2025",
+        "body": "I'm a brother of Alpha Kappa Psi, a professional business fraternity. It's where I sharpen my soft skills and meet people who push me to be better."
       }
     },
     {
       "id": "pennygate",
       "visible": true,
-      "banner": "Pennygate",
-      "timelineLabel": "Pennygate",
+      "banner": "PennyGate",
+      "timelineLabel": "PennyGate",
       "sky": {
         "top": "#a5dfc9",
         "bottom": "#f3fbe9",
         "text": "#14564a"
       },
       "card": {
-        "heading": "Pennygate",
-        "organization": "Personal project",
-        "body": "A project I designed and built."
+        "heading": "PennyGate",
+        "organization": "Open Source Projects",
+        "dates": "Early Development",
+        "body": "A provider-agnostic LLM gateway with hard budgets, rate limits, failover, and exact/semantic caching.",
+        "links": [
+          {
+            "label": "View",
+            "url": "https://github.com/JacksonHoran/pennygate"
+          },
+          {
+            "label": "Contribute",
+            "url": "https://github.com/JacksonHoran/pennygate?tab=contributing-ov-file#contributing-to-pennygate"
+          }
+        ]
       }
     },
     {
       "id": "internship",
-      "visible": false,
-      "banner": "Internship",
+      "visible": true,
+      "banner": "Development Intern",
       "timelineLabel": "Internship",
       "sky": {
         "top": "#93d8e6",
@@ -238,9 +234,10 @@
       },
       "card": {
         "heading": "Software Development Intern",
-        "organization": "HydraCor, Windham, NH (hybrid)",
-        "dates": "May 2026 to present",
-        "body": "Built asset compliance tracking end to end, from data model to UI. It is live in production and shows hospitals when privacy curtains, HEPA filters, sharps containers and other assets are due for replacement."
+        "organization": "Tracer Team at HydraCor",
+        "dates": "Since May 2026",
+        "body": "Full stack intern, front end to back end and everything between. I learn fast, ship real code, and see how a product comes together.",
+        "contact": false
       }
     },
     {
@@ -259,7 +256,7 @@
         "list": [
           {
             "label": "Languages",
-            "text": "Python, Java, PHP and JavaScript"
+            "text": "Python, Java, PHP and js/ts"
           },
           {
             "label": "Web",
@@ -295,31 +292,31 @@
       "card": {
         "heading": "Let's talk",
         "organization": "Graduating May 2027",
-        "body": "If you are building something and need someone who can code, do the math and lead a team, I would like to hear about it.",
+        "body": "Have a role to fill or a project in mind? Let's talk.",
         "contact": true
       }
     }
   ],
   "signs": {
     "fenwayPark": "Fenway Park",
-    "fenwayVisitors": "Visitors",
-    "fenwayVisitorsScore": "001000",
+    "fenwayVisitors": "Yankees",
+    "fenwayVisitorsScore": "000000000",
     "fenwayHome": "Boston",
-    "fenwayHomeScore": "010203",
+    "fenwayHomeScore": "999999999",
     "roadSignFar": "Chicago",
-    "roadSignFarMiles": "1,000",
-    "roadSignNear": "Boston",
-    "roadSignNearMiles": "0",
-    "loyolaBanner": "Loyola",
-    "rockWall": "Rock wall",
+    "roadSignFarMiles": "983",
+    "roadSignNear": "Milwakuee",
+    "roadSignNearMiles": "1083",
+    "loyolaBanner": "Blers",
+    "rockWall": "Halas",
     "seasonBudget": "Season budget",
     "pennygateScreen": "Pennygate",
-    "internship": "Internship",
+    "internship": "HydraCor",
     "departures": "Departures",
     "signpostTop": "What's next",
     "signpostMiddle": "Chicago",
     "signpostBottom": "Boston",
-    "whatsNext": "What's next"
+    "whatsNext": "Hiring?"
   },
   "billboards": [
     {
