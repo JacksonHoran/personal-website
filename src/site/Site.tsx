@@ -6,6 +6,7 @@ import type { SiteContent } from '@/content/schema';
 import { fillIn, filled, isCareerStop, stopLabel } from '@/content/view';
 import type { Paint } from '@/scene/ride';
 import { CardView } from './CardView';
+import { CopyEmail } from './CopyEmail';
 import { useMark } from './edit-context';
 import { ResumeBody } from './Resume';
 import { ResumeDialog } from './ResumeDialog';
@@ -109,9 +110,9 @@ export function Site({ content, onReady, onSign }: Props) {
       <a className="btn" href={person.linkedin} {...mark('ui.linkedin')}>
         {ui.linkedin}
       </a>
-      <a className="btn" href={`mailto:${person.email}`} {...mark('ui.email')}>
+      <CopyEmail className="btn" address={person.email} ui={ui} {...mark('ui.email')}>
         {ui.email}
-      </a>
+      </CopyEmail>
       <ThemeToggle ui={ui} />
     </>
   );

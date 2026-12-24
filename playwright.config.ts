@@ -21,7 +21,7 @@ export default defineConfig({
   expect: { timeout: 10_000 },
   use: { baseURL: LIVE },
   projects: [
-    { name: 'site', testMatch: /site\.spec|access\.spec|a11y\.spec|night\.spec/, use: chromium },
+    { name: 'site', testMatch: /site\.spec|access\.spec|a11y\.spec|night\.spec|email\.spec/, use: chromium },
     { name: 'publishing', testMatch: /publishing\.spec/, use: chromium },
     { name: 'local', testMatch: /local\.spec/, use: { ...chromium, baseURL: LOCAL } },
     { name: 'safari', testMatch: everywhere, use: { ...devices['Desktop Safari'] } },

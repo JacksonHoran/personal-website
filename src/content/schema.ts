@@ -39,6 +39,7 @@ export const UI_LABELS = {
   email: 'Email button',
   github: 'GitHub link',
   emailMe: 'Email button on the last card',
+  emailCopied: 'Message after an email button has copied the address',
   map: 'Whole planet button',
   mapShort: 'Whole planet button on phones',
   play: 'Ride button',
@@ -171,7 +172,7 @@ export const siteSchema = z.strictObject({
     description: needed(200),
     shareImage: imagePath.optional(),
   }),
-  ui: labels(UI_LABELS, needed(200), { night: 'Night mode' }),
+  ui: labels(UI_LABELS, needed(200), { night: 'Night mode', emailCopied: 'Email copied' }),
   stops: z
     .array(stop)
     .refine(

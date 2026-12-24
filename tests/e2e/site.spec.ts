@@ -292,6 +292,10 @@ test('fits a 360 pixel phone with no sideways scrolling and with buttons big eno
   };
   await page.goto('/resume');
   await check();
+  const row = await page
+    .locator('.resume-actions > *')
+    .evaluateAll((buttons) => buttons.map((b) => b.getBoundingClientRect().top));
+  expect(new Set(row).size, 'the buttons share one line').toBe(1);
   await startRide(page);
   for (const [i, stop] of career.entries()) {
     await page.getByRole('button', { name: `Ride to ${labels[i]}`, exact: true }).click();

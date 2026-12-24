@@ -12,7 +12,7 @@ import {
 import { getAt, setAt } from '@/content/paths';
 import { siteSchema, type SiteContent } from '@/content/schema';
 import { STOP_IDS } from '@/content/stops';
-import { careerStops, publicContent } from '@/content/view';
+import { careerStops, mailAddress, publicContent } from '@/content/view';
 import { uploadPath, usedUploads } from '@/content/uploads';
 
 const content = siteSchema.parse(site);
@@ -52,9 +52,9 @@ describe('the night sky', () => {
 });
 
 describe('older versions of the content', () => {
-  test('open even though they have no words for the night button', () => {
-    const { night, ...ui } = site.ui;
-    expect(siteSchema.parse({ ...site, ui }).ui.night).toBe(night);
+  test('open even though they have no words for the newest buttons', () => {
+    const { night, emailCopied, ...ui } = site.ui;
+    expect(siteSchema.parse({ ...site, ui }).ui).toMatchObject({ night, emailCopied });
   });
   test('but every other label is still needed', () => {
     const ui: Partial<typeof site.ui> = { ...site.ui };
@@ -119,6 +119,16 @@ describe('what visitors receive', () => {
   test('keeps every place on the planet, so the road has no hole', () => {
     expect(publicContent(content).stops.map((s) => s.id)).toEqual([...STOP_IDS]);
   });
+});
+
+describe('the address in a link', () => {
+  test.each([
+    ['mailto:me@example.com', 'me@example.com'],
+    [' MAILTO:me+site@example.com?subject=Hello', 'me+site@example.com'],
+    ['mailto:', undefined],
+    ['mailto:?subject=Hello', undefined],
+    ['https://example.com/mailto:me@example.com', undefined],
+  ])('"%s"', (url, address) => expect(mailAddress(url)).toBe(address));
 });
 
 describe('reading and changing fields', () => {

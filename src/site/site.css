@@ -173,6 +173,11 @@
   color: var(--ink);
   text-decoration: underline;
 }
+.site-header .copied,
+.card .copied {
+  top: 72px;
+  bottom: auto;
+}
 .from-space .who,
 .from-space .controls {
   opacity: 0;
@@ -362,7 +367,8 @@
 .resume-panel {
   position: fixed;
   inset: 0 0 0 auto;
-  width: min(680px, 100%);
+  --width: min(680px, 100vw);
+  width: var(--width);
   max-width: none;
   height: 100%;
   max-height: none;
@@ -394,6 +400,9 @@
   position: relative;
   min-height: 100%;
   padding: 36px 44px 40px;
+}
+.resume-sheet .copied {
+  left: calc(100vw - var(--width));
 }
 .resume-sheet > .actions {
   margin-top: 28px;

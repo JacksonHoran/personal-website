@@ -128,10 +128,59 @@ button:hover,
   stroke-width: 2;
   stroke-linecap: round;
 }
-/* Without JavaScript the colors still follow the system, but the button could not do anything. */
+/* Without JavaScript the colors still follow the system, but the buttons could not do anything. */
 @media (scripting: none) {
-  .theme-toggle {
+  .theme-toggle,
+  .copy-email.btn,
+  .copy-email svg {
     display: none;
+  }
+}
+
+.copy-email {
+  gap: 7px;
+}
+.copy-email svg {
+  flex: none;
+  width: 17px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* The message after a press, in the opposite colors of the page */
+.copied {
+  position: fixed;
+  z-index: 1;
+  right: 0;
+  bottom: 24px;
+  left: 0;
+  width: max-content;
+  max-width: calc(100% - 20px);
+  margin: 0 auto;
+}
+.copied > span {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 9px;
+  padding: 11px 18px;
+  border-radius: 12px;
+  background: var(--text);
+  color: var(--paper);
+  font: 400 16px/1.4 var(--body);
+  overflow-wrap: anywhere;
+  animation: arrive 0.25s ease-out;
+}
+/* One press or click selects the whole address. */
+.copied .address {
+  user-select: all;
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
   }
 }
 .actions {
@@ -173,6 +222,24 @@ button:hover,
 .resume a {
   color: var(--link);
   font-weight: 600;
+}
+/* Reads like the links below it. The space around it makes it big enough to tap, and takes no room. */
+.resume .copy-email {
+  min-height: 0;
+  margin: -10px -13px;
+  padding: 10px 13px;
+  background: none;
+  color: var(--link);
+  line-height: inherit;
+  text-align: left;
+  white-space: normal;
+  user-select: text;
+}
+.resume .copy-email:hover {
+  text-decoration: underline;
+}
+.resume .copy-email:focus-visible {
+  outline-offset: -10px;
 }
 .resume h2 {
   margin: 32px 0 4px;
@@ -281,6 +348,16 @@ button:hover,
     font-size: 36px;
   }
 }
+/* Room for the night button on the same line */
+@media (max-width: 380px) {
+  .resume-actions {
+    gap: 6px;
+  }
+  .resume-actions .btn {
+    padding: 0 10px;
+    font-size: 15px;
+  }
+}
 @media print {
   @page {
     margin: 11mm 14mm;
@@ -305,10 +382,20 @@ button:hover,
     gap: 14px;
     margin-top: 3px;
   }
-  .resume a {
+  .resume a,
+  .resume .copy-email {
     color: inherit;
     font-weight: 400;
     text-decoration: none;
+  }
+  .resume .copy-email {
+    margin: 0;
+    padding: 0;
+    font-size: inherit;
+  }
+  .copy-email svg,
+  .copied {
+    display: none;
   }
   .resume h2 {
     margin-top: 8px;

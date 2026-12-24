@@ -4,6 +4,8 @@ An interactive résumé. A cyclist rides west round a small planet, from Boston 
 
 Visitors see day or night, whichever their computer or phone is set to. The sun and moon button switches it, on the ride and on every page, and the site remembers the choice.
 
+Every email button copies your address and says so, because a link that opens a mail app does nothing for people who read their mail in a browser. The PDF keeps an ordinary email link.
+
 Every word on the site lives in one file, `content/site.json`. You never need to open it. The editor at `/edit` changes it for you.
 
 - [Run it on your computer](#run-it-on-your-computer)
@@ -183,6 +185,7 @@ From then on, open the editor at the new address. Signing in at the old one no l
 The browser tests use a stand-in for GitHub on your own computer. They never touch the real one.
 
 - `content/site.json` holds every word. `src/content/schema.ts` says what it may contain.
+- `src/site/CopyEmail.tsx` is every email button, and the message it shows.
 - `src/site/theme.ts` switches between day and night. The page colors are at the top of `src/app/globals.css`. In the scene, `uNight` goes from 0 to 1, and `lit()` gives a part a color that shines at night.
 - `src/scene` is the 3D ride. `src/site` is everything around it. `src/app` is the pages.
 - `src/content/rich-text.ts` reads and writes the marks for bold, italic and underline. `src/server/resume-pdf.tsx` draws the PDF.

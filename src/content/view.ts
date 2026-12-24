@@ -24,6 +24,9 @@ export const shownEntries = (entries: Entry[]) => entries.filter((e) => e.visibl
 /** "https://www.linkedin.com/in/name/" becomes "linkedin.com/in/name". */
 export const shortLink = (url: string) => url.replace(/^https:\/\/(www\.)?/, '').replace(/\/$/, '');
 
+/** The address in a mailto: link. Other links have none. */
+export const mailAddress = (url: string) => /^\s*mailto:([^?]+)/i.exec(url)?.[1]?.trim();
+
 /** Where the download buttons lead: to the uploaded PDF, or else to the one the site makes itself. */
 export const resumePdf = (resume: SiteContent['resume']) => resume.pdf ?? '/resume.pdf';
 
