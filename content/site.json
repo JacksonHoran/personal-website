@@ -399,6 +399,7 @@
       {
         "title": "PennyGate",
         "organization": "Creator and Maintainer, Open Source LLM Gateway",
+        "link": "https://github.com/JacksonHoran/pennygate",
         "bullets": [
           "Designing and building a gateway that lets applications using the OpenAI, Anthropic, or Gemini SDK call models from any supported provider by changing only the base URL and API key",
           "Translating requests between providers through a shared internal format with client-side and provider-side adapters, documenting key design choices in 8 architecture decision records",
