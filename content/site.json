@@ -348,7 +348,7 @@
     "education": [
       {
         "title": "B.S. in Computer Science",
-        "organization": "Loyola University Chicago, College of Arts and Sciences, Chicago, IL",
+        "organization": "Loyola University Chicago, College of Arts and Sciences",
         "dates": "Expected May 2027",
         "bullets": [
           "3.9 GPA",
@@ -397,9 +397,13 @@
     ],
     "projects": [
       {
-        "title": "Pennygate",
-        "organization": "Personal project",
-        "bullets": [],
+        "title": "PennyGate",
+        "organization": "Creator and Maintainer, Open Source LLM Gateway",
+        "bullets": [
+          "Designing and building a gateway that lets applications using the OpenAI, Anthropic, or Gemini SDK call models from any supported provider by changing only the base URL and API key",
+          "Translating requests between providers through a shared internal format with client-side and provider-side adapters, documenting key design choices in 8 architecture decision records",
+          "Leading development as maintainer, merging contributions from 4 other developers and maintaining over 95% test coverage with a CI pipeline that enforces strict typing and runs unit and integration tests against PostgreSQL and Redis containers"
+        ],
         "visible": true
       }
     ],
@@ -408,9 +412,7 @@
         "title": "Member, Gamma Iota chapter",
         "organization": "Alpha Kappa Psi ",
         "dates": "September 2025 to present",
-        "bullets": [
-          "Completed a rigorous 7-week professional development program focused on leadership, communication, and public speaking through mock interviews, corporate presentations, networking events, and alumni outreach"
-        ],
+        "bullets": [],
         "visible": true
       }
     ],
