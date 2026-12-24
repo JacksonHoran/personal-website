@@ -302,6 +302,40 @@ test('words can be bold, italic and underlined, and the draft downloads as a PDF
   await expect(page.getByRole('link', { name: 'Download PDF' })).toHaveAttribute('href', '/resume.pdf');
 });
 
+test('a résumé entry can have a link', async ({ page }) => {
+  const preview = await openEditor(page);
+  await button(page, 'Résumé').click();
+  await page.locator('summary', { hasText: 'Rock Wall Lead' }).click();
+  const box = page.locator('[id="field:resume.experience.1.link"]');
+  const shown = preview.locator('[data-field="resume.experience.1.link"]');
+  await expect(shown).toHaveCount(0);
+  await box.fill('example.com/wall');
+  await expect(page.getByText('This must be a full address starting with https://')).toBeVisible();
+  await box.fill('https://www.example.com/wall/');
+  await expect(shown).toHaveText('example.com/wall');
+  // In the editor a click opens the field instead of the address.
+  await page.getByRole('textbox', { name: 'Title' }).locator('visible=true').focus();
+  await shown.click();
+  await expect(box).toBeFocused();
+
+  await button(page, 'Review and save').click();
+  await expect(page.getByText('Résumé, Rock Wall Lead: link')).toBeVisible();
+  await button(page, 'Save to this computer').click();
+  await expect(page.getByRole('heading', { name: 'Saved' })).toBeVisible();
+  await page.goto('/resume');
+  const link = page.getByRole('link', { name: 'example.com/wall' });
+  await expect(link).toHaveAttribute('href', 'https://www.example.com/wall/');
+  // An empty field takes the link away again, and leaves nothing behind in the content.
+  await page.goto('/edit');
+  await button(page, 'Résumé').click();
+  await page.locator('summary', { hasText: 'Rock Wall Lead' }).click();
+  await box.fill('');
+  await button(page, 'Review and save').click();
+  await button(page, 'Save to this computer').click();
+  await expect(page.getByRole('heading', { name: 'Saved' })).toBeVisible();
+  expect(saved().resume.experience[1]).not.toHaveProperty('link');
+});
+
 test('the PDF button says what to fix first', async ({ page }) => {
   await openEditor(page);
   await page.getByLabel('Email').fill('not an email');

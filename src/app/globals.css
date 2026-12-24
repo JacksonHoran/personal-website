@@ -153,8 +153,16 @@ button:hover,
   font: 500 15px/1.3 var(--body);
   letter-spacing: 0;
 }
-.resume article > p {
+.resume .place {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 16px;
   font-weight: 600;
+}
+.resume .place a {
+  overflow-wrap: anywhere;
 }
 .resume article ul {
   margin-top: 5px;

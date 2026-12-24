@@ -25,6 +25,15 @@ describe('the résumé as a PDF', () => {
     const without = setAt(content, 'resume.experience', [job]);
     expect((await drawResume(hidden)).length).toBe((await drawResume(without)).length);
   });
+  test('links an entry that has a link, however long it is', async () => {
+    const url = 'https://example.com/code';
+    const withJob = (extra: object) =>
+      drawResume(setAt(content, 'resume.projects', [{ ...job, organization: '', ...extra }]));
+    expect((await withJob({})).toString('latin1')).not.toContain(url);
+    expect((await withJob({ link: url })).toString('latin1')).toContain(`/URI (${url})`);
+    const long = `${url}/${'x'.repeat(400)}`;
+    expect((await withJob({ organization: 'Company', link: long })).toString('latin1')).toContain(long);
+  });
   test('shrinks a little to stay on one page, and otherwise goes on to the next', async () => {
     const withJobs = (count: number) =>
       drawResume(setAt(content, 'resume.experience', Array(count).fill(job)));

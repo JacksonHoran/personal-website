@@ -88,10 +88,19 @@ function EntrySection({
                 </span>
               )}
             </h3>
-            {filled(entry.organization) && (
-              <p {...mark(`${field}.organization`)}>
-                <RichText text={entry.organization} />
-              </p>
+            {(filled(entry.organization) || entry.link) && (
+              <div className="place">
+                {filled(entry.organization) && (
+                  <p {...mark(`${field}.organization`)}>
+                    <RichText text={entry.organization} />
+                  </p>
+                )}
+                {entry.link && (
+                  <a href={entry.link} {...mark(`${field}.link`)}>
+                    {shortLink(entry.link)}
+                  </a>
+                )}
+              </div>
             )}
             {entry.bullets.some(filled) && (
               <ul>

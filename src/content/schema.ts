@@ -137,6 +137,7 @@ const entry = z.strictObject({
   title: needed(120),
   organization: styled(160),
   dates: styled(80).optional(),
+  link: webLink.optional(),
   bullets: z.array(styled(500)).max(15, 'An entry fits fifteen bullets'),
   visible: z.boolean(),
 });

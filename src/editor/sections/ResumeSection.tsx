@@ -56,6 +56,12 @@ function EntryForm({ path, entry }: { path: string; entry: Entry }) {
       <TextField path={`${path}.title`} />
       <StyledField path={`${path}.organization`} label="Organization and place" />
       <StyledField path={`${path}.dates`} optional />
+      <TextField
+        path={`${path}.link`}
+        type="url"
+        optional
+        hint="For example the code or a live demo. Start it with https://."
+      />
       <h4>Bullets</h4>
       <ListField path={`${path}.bullets`} item="bullet" blank="" max={15}>
         {(bullet, i) => <StyledField path={bullet} label={`Bullet ${i + 1}`} long />}

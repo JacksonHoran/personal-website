@@ -42,11 +42,13 @@ describe('what the rules refuse', () => {
     const links = [{ label: 'Demo', url }];
     expect(refused(`stops.${stopAt('pennygate')}.card.links`, links)).toMatch(/https/);
     expect(refused('person.linkedin', url)).toMatch(/https/);
+    expect(refused('resume.projects.0.link', url)).toMatch(/https/);
   });
   test('but https and mailto links pass', () => {
     const at = `stops.${stopAt('pennygate')}.card.links`;
     expect(refused(at, [{ label: 'Demo', url: 'https://example.com/a?b=c' }])).toBeNull();
     expect(refused(at, [{ label: 'Write', url: 'mailto:someone@example.com' }])).toBeNull();
+    expect(refused('resume.projects.0.link', 'https://example.com/a?b=c')).toBeNull();
   });
   test.each([['617-555-0134'], ['(617) 555-0134'], ['+1 617 555 0134'], ['Call 617.555.0134 now']])(
     'the phone number in "%s"',

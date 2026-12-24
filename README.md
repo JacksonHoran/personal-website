@@ -40,6 +40,7 @@ The fields are on the left. The real site is on the right and changes as you typ
 - **Find a field.** Click any word, card or sign on the site, and its field opens on the left.
 - **Bold, italic and underline.** Select words in a bullet, a card paragraph or another longer field, then press **B**, **I** or **U** above it. `Cmd` with `B`, `I` or `U` works too. You can also type the marks yourself: `**bold**`, `*italic*` and `__underlined__`. To show a mark as an ordinary character, put a backslash in front of it: `\*`.
 - **Undo.** Use the arrows at the top, or `Cmd` and `Z`.
+- **Link a résumé entry.** Each entry has an optional **Link**, such as a project's code or a live demo. Visitors see it next to the organization, on the page and in the PDF.
 - **Hide something.** Each stop and each résumé entry has a switch. Hidden stops keep their landmark but lose their words. Visitors cannot find hidden text, even in the page's source.
 - **Your draft is safe.** It stays in this browser, even if you close the tab. It does not follow you to another browser or computer.
 - **Make it live.** Press **Review and publish**, read the list of changes, then press **Publish**. It takes about one to two minutes. The window tells you when visitors can see it.
