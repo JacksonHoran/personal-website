@@ -39,6 +39,24 @@ export const wrapU = (u: number) => {
 export const direction = (a: number, t: number) =>
   vec(Math.cos(t) * Math.sin(a) * WEST, Math.cos(t) * Math.cos(a), Math.sin(t));
 
+/** The other way round: the angle along the road and to the side of it, for a direction. */
+export const anglesOf = (d: THREE.Vector3): [a: number, t: number] => [
+  Math.atan2(d.x * WEST, d.y),
+  Math.asin(Math.max(-1, Math.min(1, d.z))),
+];
+
+/** Places on the far side of the land, which the ride never reaches. Each one stands on level ground. */
+export const FAR = {
+  records: { u: 0, v: (-Math.PI / 2) * R, size: 8.6 },
+  golf: { u: 0.11 * ARC, v: -20.4, size: 7.6 },
+  velodrome: { u: 0.37 * ARC, v: -20.4, size: 6 },
+  kitchen: { u: 0.63 * ARC, v: -20.4, size: 5.4 },
+  camp: { u: 0.86 * ARC, v: -20.4, size: 5.4 },
+} as const;
+export const FAR_LEVEL = 0.3;
+/** The sea. */
+export const WATER_LEVEL = -0.28;
+
 const zAxis = vec(0, 0, 1);
 const xAxis = vec(1, 0, 0);
 const side = new THREE.Quaternion();

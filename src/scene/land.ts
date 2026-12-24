@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { toon } from './materials';
 import { TAU, clamp, lerp, smooth } from './math';
-import { ARC, GAP, N, R, RIVER, SHIFT, direction, wrapU } from './planet';
+import { ARC, FAR, FAR_LEVEL, GAP, N, R, RIVER, SHIFT, WATER_LEVEL, direction, wrapU } from './planet';
 import type { Stage } from './stage';
 
 /** The planet itself. Shorelines, hills, fields and water change with each stretch of the ride. */
@@ -39,6 +39,11 @@ const blended = (values: number[], a: number) => {
   return lerp(values[i]!, values[j]!, m);
 };
 
+const LEVELS = Object.values(FAR).map(({ u, v, size }) => ({
+  center: direction(u / R, v / R).multiplyScalar(R),
+  size,
+}));
+
 /** The height of the ground, and how far past the waterline it is. Negative is dry land. */
 export function ground(a: number, t: number): [height: number, shore: number] {
   const u = wrapU(a * R);
@@ -52,7 +57,15 @@ export function ground(a: number, t: number): [height: number, shore: number] {
     0.2 * Math.sin(0.8 * d.y + 0.6 * d.z + 2);
   // The road and the ground beside it stay flat. Hills rise behind the landmarks.
   const rise = v < 0 ? smooth(4.5, 10, -v) : smooth(2.6, 7, v) * 0.5;
-  const height = (bumps * 0.7 + 0.65) * rise * blended(LAND.hill, a) * 1.1;
+  let height = (bumps * 0.7 + 0.65) * rise * blended(LAND.hill, a) * 1.1;
+  // Far behind the road the land is gentle, and level where something stands.
+  if (v < -13) {
+    height = lerp(height, bumps * 0.45 + 0.55, smooth(13, 17, -v));
+    for (const { center, size } of LEVELS) {
+      const far = d.distanceTo(center);
+      if (far < size + 2.5) height = lerp(height, FAR_LEVEL, smooth(size + 2.5, size, far));
+    }
+  }
   return [lerp(-0.95, height, smooth(0.9, -0.5, shore)), shore];
 }
 
@@ -91,7 +104,7 @@ export function* buildLand(stage: Stage) {
       p.toArray(position, n * 3);
       up.toArray(normal, n * 3);
       out.toArray(waterNormal, n * 3);
-      out.multiplyScalar(R - 0.28).toArray(waterPosition, n * 3);
+      out.multiplyScalar(R + WATER_LEVEL).toArray(waterPosition, n * 3);
       road.set([a, t * R], n * 2);
       shore[n] = edge;
     }
@@ -147,11 +160,13 @@ export function* buildLand(stage: Stage) {
         // grass in three flat tones
         float blot = sin(vPos.x * 1.9 + sin(vPos.z * 1.3) * 1.4) * sin(vPos.y * 1.7 + vPos.z * 1.5 + 1.);
         vec3 c = mix(uGrass[i], uGrass[j], m);
+        // The stretches meet in a point behind the planet. One green keeps that from showing.
+        c = mix(c, vec3(.45, .78, .42), smoothstep(13., 18., -v));
         c = mix(c, c * vec3(.88, .95, .86), smoothstep(.2, .26, blot));
         c = mix(c, c * vec3(1.06, 1.05, .98), smoothstep(-.42, -.48, blot));
         // striped fields
         float farm = (i == ${FARM} ? 1. - m : 0.) + (j == ${FARM} ? m : 0.);
-        float field = farm * smoothstep(.45, .55, farm) * max(smoothstep(3.6, 3.7, -v), smoothstep(6.8, 6.9, v));
+        float field = farm * smoothstep(.45, .55, farm) * max(smoothstep(3.6, 3.7, -v) * smoothstep(13.1, 13., -v), smoothstep(6.8, 6.9, v));
         vec3 crop = mix(vec3(.86, .7, .27), vec3(.93, .8, .38), smoothstep(-.1, .1, sin(v * 5.5)));
         crop = mix(crop, vec3(.5, .72, .3), step(.5, fract(floor((u + 60.) / ${CROP_WIDTH.toFixed(1)}) * .5)) * .9);
         c = mix(c, crop, field);
