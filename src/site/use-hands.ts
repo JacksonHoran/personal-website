@@ -16,17 +16,18 @@ const STEADY = { mouse: 6, touch: 10, wheel: 4 };
 export function useHands(root: RefObject<HTMLElement | null>, ride: RefObject<Ride | null>, ready: boolean) {
   useEffect(() => {
     const el = root.current;
-    const scene = ride.current;
     const canvas = el?.querySelector('canvas');
-    if (!ready || !el || !scene || !canvas) return;
+    if (!ready || !el || !canvas) return;
     const leaving = new AbortController();
     const { signal } = leaving;
-    /** The one finger or mouse button that counts. The others are for zooming, or are there by accident. */
     let hand: { id: number; x: number; y: number; card: Element | null; moving: boolean } | null = null;
     let swiped = false;
 
     const onDown = (e: PointerEvent) => {
-      if (hand) return;
+      // Fingers that join the first one are for zooming, or are there by accident.
+      if (!e.isPrimary) return;
+      if (hand?.moving) ride.current?.letGo(e.timeStamp);
+      hand = null;
       swiped = false;
       const target = e.target as Element;
       if (e.button !== 0 || target.closest('dialog')) return;
@@ -34,13 +35,18 @@ export function useHands(root: RefObject<HTMLElement | null>, ride: RefObject<Ri
       const mouse = e.pointerType === 'mouse';
       if (mouse && target !== canvas) return;
       hand = { id: e.pointerId, x: e.clientX, y: e.clientY, card: target.closest('.card'), moving: false };
-      scene.press();
+      ride.current?.press();
     };
     const onMove = (e: PointerEvent) => {
       const { clientX: x, clientY: y, timeStamp } = e;
-      if (e.pointerType === 'mouse') scene.look(x);
+      if (e.pointerType === 'mouse' && e.target === canvas) ride.current?.look(x);
       if (hand?.id !== e.pointerId) return;
-      if (hand.moving) return scene.pull(x, y, timeStamp);
+      if (hand.moving) return ride.current?.pull(x, y, timeStamp);
+      // The button came up outside the window, where nobody could tell.
+      if (!e.buttons) {
+        hand = null;
+        return;
+      }
       const [dx, dy] = [Math.abs(x - hand.x), Math.abs(y - hand.y)];
       if (Math.hypot(dx, dy) < (e.pointerType === 'mouse' ? STEADY.mouse : STEADY.touch)) return;
       // The browser scrolls a tall card by itself.
@@ -51,17 +57,17 @@ export function useHands(root: RefObject<HTMLElement | null>, ride: RefObject<Ri
       hand.moving = swiped = true;
       // The card may change under the finger, and the swipe has to go on.
       canvas.setPointerCapture(e.pointerId);
-      scene.grab(x, y, timeStamp);
+      ride.current?.grab(x, y, timeStamp);
     };
     const onUp = (e: PointerEvent) => {
       if (hand?.id !== e.pointerId) return;
-      if (hand.moving) scene.letGo(e.timeStamp);
-      else if (e.target === canvas) scene.tap(e.clientX, e.clientY);
+      if (hand.moving) ride.current?.letGo(e.timeStamp);
+      else if (e.target === canvas) ride.current?.tap(e.clientX, e.clientY);
       hand = null;
     };
     const onCancel = (e: PointerEvent) => {
       if (hand?.id !== e.pointerId) return;
-      scene.letGo(e.timeStamp);
+      ride.current?.letGo(e.timeStamp);
       hand = null;
     };
     // A swipe that starts and ends on the same button does not press it. The keyboard still can.
@@ -73,24 +79,28 @@ export function useHands(root: RefObject<HTMLElement | null>, ride: RefObject<Ri
 
     let last = -Infinity;
     let sum = 0;
+    let started = false;
     let inCard = false;
     const onWheel = (e: WheelEvent) => {
       // A pinch on a trackpad arrives as a wheel with Ctrl held down. Both are for making the page larger.
       if (e.ctrlKey) return;
       const target = e.target as Element;
       if (target.closest('dialog')) return;
-      const fresh = e.timeStamp - last > WHEEL_PAUSE_MS;
-      last = e.timeStamp;
-      if (fresh) {
+      const { deltaX, deltaY, timeStamp } = e;
+      if (timeStamp - last > WHEEL_PAUSE_MS) {
         sum = 0;
+        started = false;
         // A turn that starts in a tall card stays there, so he does not ride off when the card reaches its end.
-        inCard = canScroll(target.closest('.card'), e.deltaY);
+        inCard = Math.abs(deltaY) >= Math.abs(deltaX) && canScroll(target.closest('.card'), deltaY);
       }
+      last = timeStamp;
       if (inCard) return;
       // Also stops the browser from going back a page on a sideways swipe.
       e.preventDefault();
-      sum += Math.abs(e.deltaX) + Math.abs(e.deltaY);
-      if (sum >= STEADY.wheel) scene.scroll(e.deltaX, e.deltaY, fresh);
+      sum += Math.abs(deltaX) + Math.abs(deltaY);
+      if (sum < STEADY.wheel) return;
+      ride.current?.scroll(deltaX, deltaY, !started);
+      started = true;
     };
 
     el.addEventListener('pointerdown', onDown, { signal });
