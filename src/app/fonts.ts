@@ -13,3 +13,13 @@ export const body = localFont({
   variable: '--font-body',
   fallback: ['system-ui', 'sans-serif'],
 });
+
+// Only fetched by a page that has italic words on it.
+export const bodyItalic = localFont({
+  src: '../fonts/instrument-sans-latin-wght-italic.woff2',
+  weight: '400 700',
+  style: 'italic',
+  variable: '--font-body-italic',
+  fallback: ['system-ui', 'sans-serif'],
+  preload: false,
+});

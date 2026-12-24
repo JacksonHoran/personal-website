@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import site from '../../content/site.json' with { type: 'json' };
+import { plainText } from '../../src/content/rich-text';
 import { atStop, info, openRide, standAt, startRide } from '../support/ride';
 
 const career = site.stops.filter((s) => s.visible && 'card' in s);
@@ -179,12 +180,15 @@ test('the résumé panel opens, closes and gives the keyboard back', async ({ pa
   const panel = page.getByRole('dialog', { name: site.ui.resume });
   await expect(panel).toBeVisible();
   await expect(panel.getByText(site.resume.experience[0]!.title)).toBeVisible();
+  await expect(panel.getByRole('link', { name: site.ui.downloadPdf })).toHaveAttribute(
+    'href',
+    'pdf' in site.resume ? (site.resume.pdf as string) : '/resume.pdf',
+  );
   for (let i = 0; i < 12; i++) await page.keyboard.press('Tab');
   await page.keyboard.press('Escape');
   await expect(panel).toBeHidden();
   await expect(button).toBeFocused();
   await expect(page).toHaveURL('/');
-  await expect(page.getByRole('link', { name: site.ui.downloadPdf })).toHaveCount(0);
 });
 
 test('announces each stop once', async ({ page }) => {
@@ -218,7 +222,7 @@ test.describe('without JavaScript', () => {
     for (const section of ['education', 'experience', 'projects', 'leadership'] as const)
       for (const entry of site.resume[section]) {
         expect(text).toContain(entry.title);
-        for (const bullet of entry.bullets) expect(text).toContain(bullet);
+        for (const bullet of entry.bullets) expect(text).toContain(plainText(bullet));
       }
     for (const skill of site.resume.skills) expect(text).toContain(skill);
   });
@@ -232,7 +236,9 @@ test('without WebGL the home page shows the name, the line and the résumé', as
   await expect(page.getByText(site.ui.no3d)).toBeVisible();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(site.person.name);
   await expect(page.getByText(site.person.tagline)).toBeVisible();
-  await expect(page.locator('.no-3d-resume')).toContainText(site.resume.experience[0]!.bullets[0]!);
+  await expect(page.locator('.no-3d-resume')).toContainText(
+    plainText(site.resume.experience[0]!.bullets[0]!),
+  );
 });
 
 test.describe('when the visitor asks for less motion', () => {
@@ -246,6 +252,20 @@ test.describe('when the visitor asks for less motion', () => {
     expect((await info(page)).riding).toBe(false);
     expect((await page.locator('canvas').screenshot()).equals(first)).toBe(true);
   });
+});
+
+test('the résumé downloads as a PDF, and opens in the browser at its own address', async ({
+  page,
+  request,
+}) => {
+  await page.goto('/resume');
+  const saved = page.waitForEvent('download');
+  await page.getByRole('link', { name: site.ui.downloadPdf }).click();
+  expect((await saved).suggestedFilename()).toMatch(/\.pdf$/);
+  const pdf = await request.get('/resume.pdf');
+  expect(pdf.headers()['content-type']).toBe('application/pdf');
+  expect(pdf.headers()['content-disposition']).toMatch(/^inline; filename="[\w-]+\.pdf"$/);
+  expect((await pdf.body()).subarray(0, 5).toString()).toBe('%PDF-');
 });
 
 test('the résumé prints on one or two pages', async ({ page }) => {

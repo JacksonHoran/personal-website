@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import site from '../../content/site.json' with { type: 'json' };
+import { plainText } from '../../src/content/rich-text';
 
 /** A short visit, repeated in every browser. */
 test('opens, rides and shows the résumé', async ({ page }) => {
@@ -21,6 +22,6 @@ test('opens, rides and shows the résumé', async ({ page }) => {
   await page.getByRole('button', { name: site.ui.close }).click();
   await expect(page.getByRole('dialog')).toBeHidden();
   await page.goto('/resume');
-  await expect(page.getByText(site.resume.experience[0]!.bullets[0]!)).toBeVisible();
+  await expect(page.getByText(plainText(site.resume.experience[0]!.bullets[0]!))).toBeVisible();
   expect(problems).toEqual([]);
 });

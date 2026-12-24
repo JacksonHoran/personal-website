@@ -15,25 +15,45 @@ export const stopLabel = (stop: Stop) =>
 
 export const fillIn = (template: string, stop: string) => template.replaceAll('{stop}', stop);
 
+/** The parts of the résumé that are lists of entries, in the order they appear. */
+export const RESUME_SECTIONS = ['education', 'experience', 'projects', 'leadership'] as const;
+export type ResumeSection = (typeof RESUME_SECTIONS)[number];
+
 export const shownEntries = (entries: Entry[]) => entries.filter((e) => e.visible);
+
+/** "https://www.linkedin.com/in/name/" becomes "linkedin.com/in/name". */
+export const shortLink = (url: string) => url.replace(/^https:\/\/(www\.)?/, '').replace(/\/$/, '');
+
+/** Where the download buttons lead: to the uploaded PDF, or else to the one the site makes itself. */
+export const resumePdf = (resume: SiteContent['resume']) => resume.pdf ?? '/resume.pdf';
+
+/** The name a downloaded résumé gets, such as "Jackson-Horan-Resume.pdf". */
+export const resumeFileName = ({ person, ui }: Pick<SiteContent, 'person' | 'ui'>) =>
+  `${`${person.name} ${ui.resume}`
+    .normalize('NFKD')
+    .replace(/\p{M}/gu, '')
+    .replace(/[^A-Za-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '') || 'resume'}.pdf`;
+
+/** The résumé without its hidden entries. */
+export const publicResume = (resume: SiteContent['resume']): SiteContent['resume'] => ({
+  ...resume,
+  education: shownEntries(resume.education),
+  experience: shownEntries(resume.experience),
+  projects: shownEntries(resume.projects),
+  leadership: shownEntries(resume.leadership),
+});
 
 /**
  * What the public may receive. Everything hidden is removed on the server, so it cannot be found by reading
  * the page source.
  */
 export function publicContent(content: SiteContent): SiteContent {
-  const { resume } = content;
   return {
     ...content,
     stops: content.stops.map((stop) =>
       stop.visible ? stop : { id: stop.id, visible: false, sky: stop.sky },
     ),
-    resume: {
-      ...resume,
-      education: shownEntries(resume.education),
-      experience: shownEntries(resume.experience),
-      projects: shownEntries(resume.projects),
-      leadership: shownEntries(resume.leadership),
-    },
+    resume: publicResume(content.resume),
   };
 }

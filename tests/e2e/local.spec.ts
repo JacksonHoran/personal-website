@@ -257,7 +257,62 @@ test('shows the site at phone size', async ({ page }) => {
   await expect(page.getByLabel('Opening line')).toBeVisible();
 });
 
-test('a résumé PDF adds the download button, and a fake one is refused', async ({ page }) => {
+test('words can be bold, italic and underlined, and the draft downloads as a PDF', async ({ page }) => {
+  const preview = await openEditor(page);
+  await button(page, 'Résumé').click();
+  await page.locator('summary', { hasText: 'Rock Wall Lead' }).click();
+  const field = page.locator('.field', { has: page.locator('[id="field:resume.experience.1.bullets.0"]') });
+  const box = field.getByRole('textbox');
+  const shown = preview.locator('[data-field="resume.experience.1.bullets.0"]');
+  const select = (from: number, to: number) =>
+    box.evaluate((el: HTMLTextAreaElement, [a, b]) => el.setSelectionRange(a!, b!), [from, to]);
+  await box.fill('Big news today');
+  await select(0, 3);
+  await field.getByRole('button', { name: 'Bold' }).click();
+  await expect(box).toHaveValue('**Big** news today');
+  await expect(field.getByRole('button', { name: 'Bold' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(shown.locator('strong')).toHaveText('Big');
+  // The words are still selected, so the next style goes on top.
+  await page.keyboard.press('ControlOrMeta+u');
+  await expect(box).toHaveValue('**__Big__** news today');
+  await expect(shown.locator('strong u')).toHaveText('Big');
+  await select(12, 16);
+  await page.keyboard.press('ControlOrMeta+i');
+  await expect(box).toHaveValue('**__Big__** *news* today');
+  await expect(shown.locator('em')).toHaveText('news');
+  await expect(shown).toHaveText('Big news today');
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(box).toHaveValue('**__Big__** news today');
+  await page.keyboard.press('ControlOrMeta+Shift+z');
+
+  // The PDF is made from the draft, which has not been saved.
+  const download = page.waitForEvent('download');
+  await button(page, 'Download as PDF').click();
+  const file = await download;
+  expect(file.suggestedFilename()).toBe('Jackson-Horan-Resume.pdf');
+  expect(readFileSync(await file.path(), 'latin1')).toMatch(/^%PDF-/);
+  expect(readFileSync(FILE, 'utf8')).toBe(readFileSync('content/site.json', 'utf8'));
+
+  await button(page, 'Review and save').click();
+  await button(page, 'Save to this computer').click();
+  await expect(page.getByRole('heading', { name: 'Saved' })).toBeVisible();
+  expect(saved().resume.experience[1]!.bullets[0]).toBe('**__Big__** *news* today');
+  await page.goto('/resume');
+  await expect(page.locator('li strong u')).toHaveText('Big');
+  await expect(page.getByRole('link', { name: 'Download PDF' })).toHaveAttribute('href', '/resume.pdf');
+});
+
+test('the PDF button says what to fix first', async ({ page }) => {
+  await openEditor(page);
+  await page.getByLabel('Email').fill('not an email');
+  await button(page, 'Résumé').click();
+  await button(page, 'Download as PDF').click();
+  await expect(page.getByRole('alert').filter({ hasText: 'Fix this first' })).toContainText('Profile: email');
+});
+
+test('an uploaded résumé PDF replaces the one the site makes, and a fake one is refused', async ({
+  page,
+}) => {
   await openEditor(page);
   await button(page, 'Files').click();
   const picker = page.locator('input[type=file]');

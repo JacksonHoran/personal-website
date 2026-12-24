@@ -7,7 +7,10 @@ import type { ContentStore } from './store';
 const json = (body: unknown, status = 200) =>
   Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
 
-/** Wraps an editor endpoint. Nothing inside runs until the person and the request have been checked. */
+/**
+ * Wraps an editor endpoint. Nothing inside runs until the person and the request have been checked.
+ * What it returns is sent as JSON, unless it is a response already.
+ */
 export function editorRoute<Context>(
   handle: (store: ContentStore, request: Request, context: Context) => Promise<unknown>,
 ) {
@@ -18,7 +21,10 @@ export function editorRoute<Context>(
       if (access !== 'owner') return json({ error: 'Sign in again to continue.' }, 401);
       if (request.method !== 'GET' && !isFromThisSite(request))
         return json({ error: 'This request did not come from the editor.' }, 403);
-      return json(await handle(await openStore(), request, context));
+      const result = await handle(await openStore(), request, context);
+      if (!(result instanceof Response)) return json(result);
+      result.headers.set('cache-control', 'no-store');
+      return result;
     } catch (error) {
       if (error instanceof ConflictError) return json({ error: error.message, current: error.current }, 409);
       if (error instanceof PlainError) return json({ error: error.message }, error.status);
@@ -55,4 +61,18 @@ export async function readBody(request: Request, limit: number): Promise<Uint8Ar
     offset += part.length;
   }
   return body;
+}
+
+const MAX_CONTENT_BYTES = 512 * 1024;
+
+/** Reads the content the editor sent. It still has to be checked against the schema. */
+export async function readJson(request: Request): Promise<unknown> {
+  if (!request.headers.get('content-type')?.startsWith('application/json'))
+    throw new PlainError('This is not a save from the editor.', 415);
+  const text = new TextDecoder().decode(await readBody(request, MAX_CONTENT_BYTES));
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new PlainError('This save arrived damaged. Try again.');
+  }
 }

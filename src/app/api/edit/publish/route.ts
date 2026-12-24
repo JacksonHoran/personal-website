@@ -1,10 +1,8 @@
 import { z } from 'zod';
 import { siteSchema } from '@/content/schema';
-import { editorRoute, readBody } from '@/server/editor-route';
+import { editorRoute, readJson } from '@/server/editor-route';
 import { PlainError } from '@/server/plain-error';
 import { isReceipt, isUploadPath } from '@/server/upload-rules';
-
-const MAX_CONTENT_BYTES = 512 * 1024;
 
 const bodySchema = z.strictObject({
   content: siteSchema,
@@ -21,16 +19,7 @@ const bodySchema = z.strictObject({
 });
 
 export const POST = editorRoute(async (store, request) => {
-  if (!request.headers.get('content-type')?.startsWith('application/json'))
-    throw new PlainError('This is not a save from the editor.', 415);
-  const text = new TextDecoder().decode(await readBody(request, MAX_CONTENT_BYTES));
-  let data: unknown;
-  try {
-    data = JSON.parse(text);
-  } catch {
-    throw new PlainError('This save arrived damaged. Try again.');
-  }
-  const body = bodySchema.safeParse(data);
+  const body = bodySchema.safeParse(await readJson(request));
   if (!body.success) {
     const { path, message } = body.error.issues[0]!;
     throw new PlainError(`This cannot be published. ${path.join('.')}: ${message}.`, 422);

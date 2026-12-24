@@ -52,6 +52,10 @@ describe('what the rules refuse', () => {
     'the phone number in "%s"',
     (text) => expect(refused('resume.interests', text)).toMatch(/phone/),
   );
+  test('a phone number with formatting inside it', () => {
+    expect(refused('resume.interests', '617-**555**-0134')).toMatch(/phone/);
+    expect(refused(`stops.${stopAt('medway')}.card.body`, '*617* 555-0134')).toMatch(/phone/);
+  });
   test('night skies', () => expect(refused('stops.0.sky.top', '#101a3a')).toMatch(/daylight/));
   test('missing words, unknown fields and moved places', () => {
     expect(refused('person.name', '  ')).toMatch(/empty/);

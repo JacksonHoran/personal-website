@@ -1,14 +1,9 @@
 'use client';
 
 import type { Entry, SiteContent } from '@/content/schema';
-import { filled } from '@/content/view';
+import { RESUME_SECTIONS, filled, shortLink, type ResumeSection } from '@/content/view';
 import { useMark } from './edit-context';
-
-type Section = 'education' | 'experience' | 'projects' | 'leadership';
-const SECTIONS = ['education', 'experience', 'projects', 'leadership'] as const satisfies readonly Section[];
-
-/** "https://www.linkedin.com/in/name/" becomes "linkedin.com/in/name". */
-const shortLink = (url: string) => url.replace(/^https:\/\/(www\.)?/, '').replace(/\/$/, '');
+import { RichText } from './RichText';
 
 /** The whole résumé. The panel, the résumé page and the no-3D fallback all show this. */
 export function ResumeBody({ content, withName = true }: { content: SiteContent; withName?: boolean }) {
@@ -31,7 +26,7 @@ export function ResumeBody({ content, withName = true }: { content: SiteContent;
           </a>
         )}
       </address>
-      {SECTIONS.map((section) => (
+      {RESUME_SECTIONS.map((section) => (
         <EntrySection
           key={section}
           section={section}
@@ -57,7 +52,9 @@ export function ResumeBody({ content, withName = true }: { content: SiteContent;
       {filled(resume.interests) && (
         <section>
           <h2 {...mark('ui.interestsHeading')}>{ui.interestsHeading}</h2>
-          <p {...mark('resume.interests')}>{resume.interests}</p>
+          <p {...mark('resume.interests')}>
+            <RichText text={resume.interests} />
+          </p>
         </section>
       )}
     </div>
@@ -69,7 +66,7 @@ function EntrySection({
   heading,
   entries,
 }: {
-  section: Section;
+  section: ResumeSection;
   heading: string;
   entries: Entry[];
 }) {
@@ -87,18 +84,22 @@ function EntrySection({
               <span {...mark(`${field}.title`)}>{entry.title}</span>
               {filled(entry.dates) && (
                 <span className="when" {...mark(`${field}.dates`)}>
-                  {entry.dates}
+                  <RichText text={entry.dates} />
                 </span>
               )}
             </h3>
-            {filled(entry.organization) && <p {...mark(`${field}.organization`)}>{entry.organization}</p>}
+            {filled(entry.organization) && (
+              <p {...mark(`${field}.organization`)}>
+                <RichText text={entry.organization} />
+              </p>
+            )}
             {entry.bullets.some(filled) && (
               <ul>
                 {entry.bullets.map(
                   (bullet, j) =>
                     filled(bullet) && (
                       <li key={j} {...mark(`${field}.bullets.${j}`)}>
-                        {bullet}
+                        <RichText text={bullet} />
                       </li>
                     ),
                 )}

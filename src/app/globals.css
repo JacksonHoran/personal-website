@@ -43,6 +43,12 @@ dt {
   line-height: 1.05;
   letter-spacing: -0.01em;
 }
+em {
+  font-family: var(--font-body-italic), system-ui, sans-serif;
+}
+u {
+  text-underline-offset: 0.14em;
+}
 button,
 .btn {
   display: inline-flex;
