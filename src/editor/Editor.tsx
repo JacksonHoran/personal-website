@@ -12,15 +12,16 @@ import {
 } from 'react';
 import { fieldLabel, findChanges, same } from '@/content/changes';
 import { siteSchema, type SignKey } from '@/content/schema';
-import type { StopId } from '@/content/stops';
+import { BILLBOARD_PLACE, SIGN_PLACES, type StopId } from '@/content/stops';
+import { uploadsOnlyIn } from '@/content/uploads';
 import { useNight } from '@/site/ThemeToggle';
 import { ConflictDialog } from './ConflictDialog';
 import { EditorContext, fieldId, type EditorTools } from './context';
 import { HistoryDialog } from './HistoryDialog';
 import { undoKey, type FromPreview, type ToPreview, type View } from './messages';
-import { forgetFiles, keepFile, keptFiles } from './pending-files';
+import { keepFile, keepOnly, keptFiles } from './pending-files';
 import { PublishDialog } from './PublishDialog';
-import { readDraft, writeDraft } from './saved-draft';
+import { onOtherTab, readDraft, writeDraft, type SavedDraft } from './saved-draft';
 import { Files } from './sections/Files';
 import { Labels } from './sections/Labels';
 import { Profile } from './sections/Profile';
@@ -55,29 +56,6 @@ const SECTION_OF: Record<string, Section> = {
 const sectionOf = (path: string): Section =>
   path === 'resume.pdf' ? 'files' : (SECTION_OF[path.split('.')[0]!] ?? 'profile');
 
-/** Where each sign stands, so the preview can ride there. */
-const SIGN_PLACES: Record<SignKey, StopId> = {
-  fenwayPark: 'fenway',
-  fenwayVisitors: 'fenway',
-  fenwayVisitorsScore: 'fenway',
-  fenwayHome: 'fenway',
-  fenwayHomeScore: 'fenway',
-  roadSignFar: 'west',
-  roadSignFarMiles: 'west',
-  roadSignNear: 'west',
-  roadSignNearMiles: 'west',
-  loyolaBanner: 'loyola',
-  rockWall: 'wall',
-  seasonBudget: 'leadership',
-  pennygateScreen: 'pennygate',
-  internship: 'internship',
-  departures: 'airport',
-  signpostTop: 'airport',
-  signpostMiddle: 'airport',
-  signpostBottom: 'airport',
-  whatsNext: 'next',
-};
-
 interface Props {
   initial: Published;
   /** Saves go to files on this computer. */
@@ -86,6 +64,10 @@ interface Props {
 }
 
 const now = () => Date.now();
+
+/** The files a draft needs that visitors cannot get yet. */
+const unpublishedFiles = (saved: SavedDraft | null) =>
+  saved ? uploadsOnlyIn(saved.draft, saved.base.content) : [];
 
 const never = () => () => {};
 
@@ -134,23 +116,47 @@ function Workspace({ initial, local, signOut }: Props) {
 
   // --- the draft and its files, kept in this browser
 
+  /** What this tab last read from the browser's storage, or wrote to it. */
+  const stored = useRef({ base, draft });
   useEffect(() => {
-    const store = () => setSavedHere(writeDraft(changes.length ? { base, draft } : null));
+    const store = () => {
+      // A tab without news of its own stays quiet, or it would erase what another tab wrote.
+      if (stored.current.base === base && stored.current.draft === draft) return;
+      const written = writeDraft(changes.length ? { base, draft } : null);
+      setSavedHere(written);
+      if (!written) return;
+      stored.current = { base, draft };
+      const needed = unpublishedFiles({ base, draft });
+      keepOnly(needed, files).catch(() => needed.length && setSavedHere(false));
+    };
     const timer = setTimeout(store, 250);
     window.addEventListener('pagehide', store);
     return () => {
       clearTimeout(timer);
       window.removeEventListener('pagehide', store);
     };
-  }, [base, draft, changes]);
+  }, [base, draft, changes, files]);
 
   const addFiles = useCallback((added: Iterable<[string, Blob]>) => {
     const urls = [...added].map(([path, file]) => [path, { file, url: URL.createObjectURL(file) }] as const);
     setFiles((current) => new Map([...current, ...urls]));
   }, []);
   useEffect(() => {
-    keptFiles().then(addFiles, () => setSavedHere(false));
+    // Files from drafts that are gone may still be here.
+    keepOnly(unpublishedFiles(readDraft()))
+      .then(keptFiles)
+      .then(addFiles, () => setSavedHere(false));
   }, [addFiles]);
+
+  const onOther = useEffectEvent((saved: SavedDraft | null) => {
+    const next = saved ?? { base, draft: base.content };
+    stored.current = next;
+    dispatch({ type: 'follow', ...next });
+    // The other tab may have settled the question already.
+    if (conflict && (!saved || saved.base.version === conflict.version)) setConflict(null);
+    if (unpublishedFiles(saved).some((path) => !files.has(path))) keptFiles().then(addFiles, () => {});
+  });
+  useEffect(() => onOtherTab((saved) => onOther(saved)), []);
   const urls = useMemo(
     () => Object.fromEntries([...files].map(([path, { url }]) => [path, url] as const)),
     [files],
@@ -184,7 +190,7 @@ function Workspace({ initial, local, signOut }: Props) {
     const place = (id: StopId): View => ({ kind: 'stop', stop: draft.stops.findIndex((s) => s.id === id) });
     if (area === 'stops') return { kind: 'stop', stop: Number(key) };
     if (area === 'signs') return place(SIGN_PLACES[key as SignKey]);
-    if (area === 'billboards') return place('skills');
+    if (area === 'billboards') return place(BILLBOARD_PLACE);
     if (area === 'resume' && key !== 'pdf') return { kind: 'resume' };
     if (area === 'person' && (key === 'name' || key === 'tagline')) return { kind: 'planet' };
     return null;
@@ -264,10 +270,7 @@ function Workspace({ initial, local, signOut }: Props) {
 
   const { step, run, reset } = usePublish({
     local,
-    onPublished(next, uploaded) {
-      dispatch({ type: 'published', base: next });
-      void forgetFiles(uploaded).catch(() => {});
-    },
+    onPublished: (next) => dispatch({ type: 'published', base: next }),
     onConflict(current) {
       setDialog(null);
       setConflict(current);
@@ -279,6 +282,7 @@ function Workspace({ initial, local, signOut }: Props) {
     draft,
     problems,
     edit: (path, value, alone) => dispatch({ type: 'set', path, value, time: now(), alone }),
+    update: (path, change) => dispatch({ type: 'update', path, change }),
     focus(path) {
       const view = viewOf(path);
       if (view) show(view);

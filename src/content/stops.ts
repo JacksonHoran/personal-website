@@ -1,3 +1,5 @@
+import type { SignKey } from './schema';
+
 /** The fixed places on the planet, in riding order. Each one matches landmarks in the 3D scene. */
 export const STOP_IDS = [
   'boston',
@@ -35,3 +37,27 @@ export const PLACE_NAMES: Record<StopId, string> = {
   airport: 'Airport',
   next: 'Balloon and crane',
 };
+
+/** Where each sign stands. The preview rides there, and a sign goes blank along with its stop. */
+export const SIGN_PLACES: Record<SignKey, StopId> = {
+  fenwayPark: 'fenway',
+  fenwayVisitors: 'fenway',
+  fenwayVisitorsScore: 'fenway',
+  fenwayHome: 'fenway',
+  fenwayHomeScore: 'fenway',
+  roadSignFar: 'west',
+  roadSignFarMiles: 'west',
+  roadSignNear: 'west',
+  roadSignNearMiles: 'west',
+  loyolaBanner: 'loyola',
+  rockWall: 'wall',
+  seasonBudget: 'leadership',
+  pennygateScreen: 'pennygate',
+  internship: 'internship',
+  departures: 'airport',
+  signpostTop: 'airport',
+  signpostMiddle: 'airport',
+  signpostBottom: 'airport',
+  whatsNext: 'next',
+};
+export const BILLBOARD_PLACE: StopId = 'skills';

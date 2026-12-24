@@ -200,6 +200,7 @@
   margin: 0 0 12px auto;
   padding: 18px 22px 20px;
   overflow-y: auto;
+  overscroll-behavior: contain;
   border-radius: 14px;
   background: var(--paper);
   pointer-events: auto;

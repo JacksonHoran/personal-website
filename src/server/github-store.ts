@@ -1,9 +1,9 @@
 import 'server-only';
 import { findChanges, fieldLabel } from '@/content/changes';
 import { siteSchema, type SiteContent } from '@/content/schema';
-import { usedUploads } from '@/content/uploads';
+import { uploadsOnlyIn, usedUploads } from '@/content/uploads';
 import type { Published } from '@/editor/state';
-import { ConflictError, PlainError } from './plain-error';
+import { ConflictError, MissingFileError, PlainError } from './plain-error';
 import { githubStandIn, type RepositorySettings } from './settings';
 import type { ContentStore, HistoryEntry, StoredUpload } from './store';
 import { contentFile, fileVersion, parseContentFile } from './version';
@@ -44,19 +44,25 @@ export function githubStore({ repository, branch, token }: RepositorySettings): 
     return parseContentFile(Buffer.from(file.content, 'base64').toString('utf8'));
   }
 
-  /** Stops a publish that points to a file nobody uploaded, which would show as a broken image. */
-  async function checkFilesExist(content: SiteContent, uploads: StoredUpload[], commit: string) {
-    const arriving = new Set(uploads.map((u) => u.path));
-    const expected = usedUploads(content).filter((path) => !arriving.has(path));
-    if (!expected.length) return;
-    const stored = await ask<{ name: string }[]>(`contents/public/uploads?ref=${commit}`).catch((error) => {
+  async function storedUploads(commit: string) {
+    const files = await ask<{ name: string }[]>(`contents/public/uploads?ref=${commit}`).catch((error) => {
       if (error instanceof GitHubError && error.answer === 404) return [];
       throw error;
     });
-    const names = new Set(stored.map((file) => `/uploads/${file.name}`));
-    const missing = expected.find((path) => !names.has(path));
-    if (missing)
-      throw new PlainError(`The file ${missing.split('/').pop()} is missing. Choose it again, or remove it.`);
+    return new Set(files.map((file) => `/uploads/${file.name}`));
+  }
+
+  /** Checks that every file the content points to is there, and finds the ones this publish leaves unused. */
+  async function sortUploads(from: SiteContent, to: SiteContent, uploads: StoredUpload[], commit: string) {
+    const arriving = new Set(uploads.map((u) => u.path));
+    const expected = usedUploads(to).filter((path) => !arriving.has(path));
+    const dropped = uploadsOnlyIn(from, to);
+    if (!expected.length && !dropped.length) return [];
+    const stored = await storedUploads(commit);
+    const missing = expected.find((path) => !stored.has(path));
+    if (missing) throw new MissingFileError(missing);
+    // GitHub refuses to delete a file that is not there.
+    return dropped.filter((path) => stored.has(path));
   }
 
   async function publish(content: SiteContent, baseVersion: string, uploads: StoredUpload[]) {
@@ -66,7 +72,7 @@ export function githubStore({ repository, branch, token }: RepositorySettings): 
       const parent = await headCommit();
       const current = await readAt(parent);
       if (current.version !== baseVersion) throw new ConflictError(current);
-      await checkFilesExist(content, uploads, parent);
+      const unused = await sortUploads(current.content, content, uploads, parent);
       const { tree } = await ask<{ tree: { sha: string } }>(`git/commits/${parent}`);
       const file = (path: string) => ({ path, mode: '100644', type: 'blob' });
       const newTree = await ask<{ sha: string }>('git/trees', {
@@ -74,6 +80,8 @@ export function githubStore({ repository, branch, token }: RepositorySettings): 
         tree: [
           { ...file(CONTENT), content: text },
           ...uploads.map((u) => ({ ...file(`public${u.path}`), sha: u.blob })),
+          // Without a blob, GitHub deletes the file.
+          ...unused.map((path) => ({ ...file(`public${path}`), sha: null })),
         ],
       });
       const commit = await ask<{ sha: string }>('git/commits', {

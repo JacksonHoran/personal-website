@@ -25,6 +25,16 @@ export function readDraft(): SavedDraft | null {
   }
 }
 
+/** Calls back when another tab changed the draft, or removed it. Tabs of one browser share a single draft. */
+export function onOtherTab(changed: (saved: SavedDraft | null) => void) {
+  const listen = (e: StorageEvent) => {
+    // Without a key, everything was removed at once.
+    if (e.storageArea === localStorage && (e.key === KEY || e.key === null)) changed(readDraft());
+  };
+  window.addEventListener('storage', listen);
+  return () => window.removeEventListener('storage', listen);
+}
+
 /** Returns false when the browser has no room or does not allow storage. */
 export function writeDraft(saved: SavedDraft | null): boolean {
   try {

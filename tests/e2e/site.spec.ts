@@ -68,6 +68,48 @@ test('autopilot rides the whole way, passes every place in order and stops at th
   expect([...new Set([...seen.stops, 'next'])]).toEqual(site.stops.map((s) => s.id));
 });
 
+test('the wheel scrolls a tall card first, and Ctrl with the wheel is left to the browser', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 260 });
+  await startRide(page);
+  await atStop(page, 'boston');
+  await page.getByRole('button', { name: site.ui.pause, exact: true }).click();
+  const stop = career.find((s) => s.id === 'pennygate')!;
+  await page.getByRole('button', { name: `Ride to ${labels[career.indexOf(stop)]}`, exact: true }).click();
+  await atStop(page, stop.id);
+  const card = page.locator('.card');
+  await expect(card.getByRole('heading')).toHaveText(stop.card!.heading);
+  await expect.poll(async () => Math.abs((await info(page)).velocity)).toBeLessThan(0.01);
+  const room = await card.evaluate((el) => el.scrollHeight - el.clientHeight);
+  expect(room, 'the card has to be too tall for this test').toBeGreaterThan(20);
+  const top = () => card.evaluate((el) => el.scrollTop);
+  const { along } = await info(page);
+  const isStill = async () => expect((await info(page)).along).toBeCloseTo(along, 1);
+
+  const box = (await card.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  // One long turn of the wheel goes past the end of the card, and he still waits.
+  for (let i = 0; i < 6; i++) await page.mouse.wheel(0, room / 3);
+  await expect.poll(top).toBeGreaterThan(room - 2);
+  await page.waitForTimeout(300);
+  await isStill();
+
+  // The page is not told to stay as it is, so the browser is free to zoom.
+  const wheel = (ctrlKey: boolean) =>
+    page.locator('canvas').evaluate((el, ctrlKey) => {
+      const event = new WheelEvent('wheel', { deltaY: 40, ctrlKey, bubbles: true, cancelable: true });
+      el.dispatchEvent(event);
+      return event.defaultPrevented;
+    }, ctrlKey);
+  expect(await wheel(true)).toBe(false);
+  await page.waitForTimeout(300);
+  await isStill();
+  // The next turn starts at the end of the card, so it moves him on.
+  await page.mouse.wheel(0, 600);
+  await expect.poll(async () => (await info(page)).along).toBeGreaterThan(along + 0.1);
+});
+
 test('scenery stops show no banner and no card', async ({ page }) => {
   await startRide(page);
   for (const [id, at] of [

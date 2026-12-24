@@ -183,7 +183,7 @@ const IMAGE_HINT = `PNG, JPEG or WebP. Large images are resized for you, and mus
 /** A card image. It cannot be published without a description for people who cannot see it. */
 export function CardImageField({ path }: { path: string }) {
   const { fileUrl } = useEditor();
-  const { value, set } = useField<{ src: string; alt: string }>(path);
+  const { value, set, update } = useField<{ src: string; alt: string }>(path);
   return (
     <>
       <FileField
@@ -193,7 +193,7 @@ export function CardImageField({ path }: { path: string }) {
         accept={IMAGE_TYPES}
         prepare={(file) => prepareImage(file)}
         current={value?.src}
-        onDone={(src) => set({ src, alt: value?.alt ?? '' })}
+        onDone={(src) => update((image) => ({ src, alt: image?.alt ?? '' }))}
         onRemove={() => set(undefined)}
       >
         {value && (

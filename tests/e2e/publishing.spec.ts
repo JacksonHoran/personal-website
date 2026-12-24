@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
+import site from '../../content/site.json' with { type: 'json' };
 import { setAt } from '../../src/content/paths';
 import { control } from '../support/ride';
 import { GITHUB, LIVE } from '../support/servers';
@@ -141,6 +142,203 @@ test('a draft from before a change elsewhere asks as soon as the editor opens', 
   await github({ edit: file(setAt(original, 'person.tagline', 'Their line')) });
   await page.reload();
   await expect(page.getByRole('dialog', { name: 'The site changed somewhere else' })).toBeVisible();
+});
+
+test('when jobs were reordered elsewhere, my words stay with the job they belong to', async ({ page }) => {
+  await openEditor(page);
+  await deploySoon(page);
+  const [first, second, ...rest] = site.resume.experience;
+  await page.getByRole('button', { name: 'Résumé', exact: true }).click();
+  await page.locator('summary', { hasText: first!.title }).first().click();
+  await page.locator('[id="field:resume.experience.0.bullets.0"]').fill('My new bullet');
+  await github({ edit: file(setAt(original, 'resume.experience', [second, first, ...rest])) });
+  await page.getByRole('button', { name: 'Review and publish' }).click();
+  await page.getByRole('button', { name: 'Publish', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'The site changed somewhere else' });
+  await expect(dialog.getByRole('group')).toHaveCount(1);
+  await expect(dialog.getByRole('group', { name: 'Résumé: experience' })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Continue with these' }).click();
+  await page.getByRole('button', { name: 'Review and publish' }).click();
+  await page.getByRole('button', { name: 'Publish', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Your changes are live' })).toBeVisible({ timeout: 20_000 });
+  const { resume } = JSON.parse((await github()).content) as typeof site;
+  expect(resume.experience[0]!.title).toBe(first!.title);
+  expect(resume.experience[0]!.bullets).toEqual(['My new bullet', ...first!.bullets.slice(1)]);
+  expect(resume.experience[1]).toEqual(second);
+});
+
+test('tabs share one draft, and closing an idle one keeps it', async ({ page, context }) => {
+  await openEditor(page);
+  const other = await context.newPage();
+  await other.goto('/edit');
+  await other.getByLabel('Opening line').fill('Written in the other tab');
+  // The first tab was open all along, and follows.
+  await expect(page.getByLabel('Opening line')).toHaveValue('Written in the other tab');
+  await page.getByLabel('Name', { exact: true }).fill('Written here');
+  await expect(other.getByLabel('Name', { exact: true })).toHaveValue('Written here');
+  await other.close();
+  await page.reload();
+  await expect(page.getByLabel('Opening line')).toHaveValue('Written in the other tab');
+  await expect(page.getByLabel('Name', { exact: true })).toHaveValue('Written here');
+});
+
+test('a tab that never changed anything does not erase the draft of another when it closes', async ({
+  page,
+  context,
+}) => {
+  await openEditor(page);
+  await page.getByLabel('Opening line').fill('Keep me');
+  await expect(page.getByText('Your draft is kept in this browser')).toBeVisible();
+  const kept = () => page.evaluate(() => localStorage.getItem('site-editor-draft'));
+  await expect.poll(kept).toContain('Keep me');
+  const idle = await context.newPage();
+  await idle.goto('/edit');
+  await expect(idle.getByLabel('Opening line')).toHaveValue('Keep me');
+  // As if this tab had missed the news, which happens when a browser puts it to sleep.
+  await idle.evaluate(() => localStorage.setItem('site-editor-draft', '"from a tab that is awake"'));
+  await idle.reload();
+  expect(await kept()).toBe('"from a tab that is awake"');
+});
+
+test('a file that was dropped does not stay in the browser or on the site', async ({ page }) => {
+  await openEditor(page);
+  await deploySoon(page);
+  const inBrowser = () =>
+    page.evaluate(
+      () =>
+        new Promise<string[]>((resolve, reject) => {
+          const request = indexedDB.open('site-editor', 1);
+          request.onerror = () => reject(new Error('The files cannot be opened'));
+          request.onsuccess = () => {
+            const keys = request.result.transaction('files').objectStore('files').getAllKeys();
+            keys.onsuccess = () => {
+              request.result.close();
+              resolve(keys.result.map(String));
+            };
+          };
+        }),
+    );
+  const pdf = (text: string) => ({
+    name: 'resume.pdf',
+    mimeType: 'application/pdf',
+    buffer: Buffer.from(`%PDF-1.7 ${text}`),
+  });
+  const picker = page.locator('input[type=file]');
+  await page.getByRole('button', { name: 'Files', exact: true }).click();
+  await picker.setInputFiles(pdf('one'));
+  await expect.poll(inBrowser).toHaveLength(1);
+  const [one] = await inBrowser();
+  // Two changes to one field in the same moment would undo as one.
+  await page.waitForTimeout(1000);
+  await picker.setInputFiles(pdf('two'));
+  await expect.poll(inBrowser).toEqual([expect.not.stringContaining(one!)]);
+  // Undo needs the first file again, so it comes back.
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect.poll(inBrowser).toEqual([one]);
+  await page.getByRole('button', { name: 'Review and publish' }).click();
+  await page.getByRole('button', { name: 'Discard all changes' }).click();
+  await expect.poll(inBrowser).toEqual([]);
+
+  const publish = async () => {
+    await page.getByRole('button', { name: 'Review and publish' }).click();
+    await page.getByRole('button', { name: 'Publish', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Your changes are live' })).toBeVisible({
+      timeout: 20_000,
+    });
+    await page.getByRole('button', { name: 'Close' }).click();
+  };
+  await picker.setInputFiles(pdf('one'));
+  await publish();
+  expect((await github()).files).toContain(`public${one}`);
+  await expect.poll(inBrowser).toEqual([]);
+  await page.getByRole('button', { name: 'Remove PDF' }).click();
+  await publish();
+  expect((await github()).files).toEqual(['content/site.json', 'README.md']);
+});
+
+test('an image that is ready after its card was removed does no harm', async ({ page }) => {
+  await page.addInitScript(() => {
+    const real = window.createImageBitmap;
+    window.createImageBitmap = async (...args: unknown[]) => {
+      await new Promise((resolve) => Object.assign(window, { finishImage: resolve }));
+      return (real as (...a: unknown[]) => Promise<ImageBitmap>)(...args);
+    };
+  });
+  const problems: string[] = [];
+  page.on('pageerror', (e) => problems.push(e.message));
+  await openEditor(page);
+  await page.getByRole('button', { name: 'Files', exact: true }).click();
+  await page.getByRole('button', { name: 'Choose a project image' }).click();
+  await page.locator('input[type=file]').setInputFiles('jackson-horan-site-starter/reference/00-intro.png');
+  await expect(page.getByText('Preparing the file')).toBeVisible();
+  await page.getByRole('button', { name: 'Remove this card' }).click();
+  await page.evaluate(() => (window as unknown as { finishImage(): void }).finishImage());
+  await page.waitForTimeout(1500);
+  await expect(page.getByText('1 unpublished change')).toBeVisible();
+  expect(problems).toEqual([]);
+});
+
+test('a version restored while a publish is waiting is not called live', async ({ page }) => {
+  await openEditor(page);
+  let version = '';
+  let isLive = false;
+  let asked = 0;
+  page.on('response', async (r) => {
+    if (r.url().endsWith('/api/edit/publish') && r.ok())
+      version = ((await r.json()) as { version: string }).version;
+  });
+  await page.route('**/api/edit/live', (route) => {
+    asked++;
+    return route.fulfill({ json: { version: isLive ? version : 'the old one' } });
+  });
+  await page.getByLabel('Opening line').fill('Published first');
+  await page.getByRole('button', { name: 'Review and publish' }).click();
+  await page.getByRole('button', { name: 'Publish', exact: true }).click();
+  await expect(page.getByText('Waiting for the new version to go live')).toBeVisible();
+  await page.getByRole('button', { name: 'Close' }).click();
+  await page.getByRole('button', { name: 'History' }).click();
+  await page.getByRole('button', { name: 'Restore' }).click();
+  await expect(page.getByText('One change since the last publish.')).toBeVisible();
+  isLive = true;
+  const before = asked;
+  // Longer than the time between two questions about what is live.
+  await page.waitForTimeout(5000);
+  await expect(page.getByText('One change since the last publish.')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Your changes are live' })).toHaveCount(0);
+  expect(asked).toBeLessThanOrEqual(before + 1);
+  await page.getByRole('button', { name: 'Publish', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Your changes are live' })).toBeVisible({ timeout: 20_000 });
+  expect((await github()).content).toBe(file(original));
+});
+
+test('a publish that starts while another is being saved waits for it and builds on it', async ({ page }) => {
+  await github({ edit: file(setAt(original, 'person.tagline', 'A mistake')) });
+  await openEditor(page);
+  await deploySoon(page);
+  let letGo = () => {};
+  const held = new Promise<void>((resolve) => (letGo = resolve));
+  let saves = 0;
+  await page.route('**/api/edit/publish', async (route) => {
+    if (++saves === 1) await held;
+    await route.continue();
+  });
+  const publish = page.getByRole('button', { name: 'Publish', exact: true });
+  await page.getByLabel('Opening line').fill('Another mistake');
+  await page.getByRole('button', { name: 'Review and publish' }).click();
+  await publish.click();
+  await expect.poll(() => saves).toBe(1);
+  await page.getByRole('button', { name: 'Close' }).click();
+  await page.getByRole('button', { name: 'History' }).click();
+  await page.getByRole('button', { name: 'Restore' }).click();
+  await publish.click();
+  await expect(page.getByText('Saving to GitHub')).toBeVisible();
+  await page.waitForTimeout(500);
+  expect(saves).toBe(1);
+  letGo();
+  await expect(page.getByRole('heading', { name: 'Your changes are live' })).toBeVisible({ timeout: 20_000 });
+  const repository = await github();
+  expect(repository.content).toBe(file(original));
+  expect(repository.messages).toHaveLength(4);
 });
 
 test('history restores an older version', async ({ page }) => {

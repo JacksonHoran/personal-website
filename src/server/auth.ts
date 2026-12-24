@@ -1,6 +1,7 @@
 import 'server-only';
 import NextAuth from 'next-auth';
 import GitHub from 'next-auth/providers/github';
+import { SESSION_SECONDS, continueSession, startSession } from './session';
 import { githubStandIn, signInSettings } from './settings';
 
 declare module 'next-auth' {
@@ -8,8 +9,6 @@ declare module 'next-auth' {
     githubId?: string;
   }
 }
-
-const TWELVE_HOURS = 12 * 60 * 60;
 
 export const { handlers, auth, signIn, signOut } = NextAuth(() => {
   const settings = signInSettings();
@@ -26,11 +25,11 @@ export const { handlers, auth, signIn, signOut } = NextAuth(() => {
         ...(standIn && { enterprise: { baseUrl: standIn } }),
       }),
     ],
-    session: { strategy: 'jwt', maxAge: TWELVE_HOURS },
+    session: { strategy: 'jwt', maxAge: SESSION_SECONDS },
     pages: { signIn: '/edit', error: '/edit' },
     callbacks: {
-      // The number is the only thing kept. Names and emails can change hands. The number cannot.
-      jwt: ({ token, account }) => (account ? { githubId: account.providerAccountId } : token),
+      jwt: ({ token, account }) =>
+        account ? startSession(account.providerAccountId) : continueSession(token),
       session: ({ session, token }) => ({
         expires: session.expires,
         githubId: typeof token.githubId === 'string' ? token.githubId : undefined,

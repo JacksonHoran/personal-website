@@ -15,20 +15,26 @@ export type PublishStep =
 
 interface Options {
   local: boolean;
-  onPublished(base: Published, files: string[]): void;
+  onPublished(base: Published): void;
   onConflict(current: Published): void;
 }
 
 /** Uploads files, saves the content, then waits for the new version to go live. */
 export function usePublish({ local, onPublished, onConflict }: Options) {
   const [step, setStep] = useState<PublishStep>({ name: 'idle' });
-  const leaving = useRef<AbortController | null>(null);
-  useEffect(() => {
-    leaving.current = new AbortController();
-    return () => leaving.current?.abort();
-  }, []);
+  // Only the newest publish may say how it is going. An older one still finishes, but quietly.
+  const latest = useRef<AbortController | null>(null);
+  const stopFollowing = () => latest.current?.abort();
+  useEffect(() => stopFollowing, []);
+  /** The save that is on its way, and the version it ends with. */
+  const saving = useRef<Promise<string | undefined> | null>(null);
 
   const run = async (content: SiteContent, base: string, files: Map<string, Blob>) => {
+    stopFollowing();
+    const { signal } = (latest.current = new AbortController());
+    const show = (next: PublishStep) => {
+      if (!signal.aborted) setStep(next);
+    };
     const pending = usedUploads(content).filter((path) => files.has(path));
     const steps = [
       ...(pending.length
@@ -38,28 +44,44 @@ export function usePublish({ local, onPublished, onConflict }: Options) {
       ...(local ? [] : ['Waiting for the new version to go live, usually about a minute']),
     ];
     let at = 0;
-    const next = () => setStep({ name: 'working', steps, at: at++ });
-    try {
+    const next = () => show({ name: 'working', steps, at: at++ });
+    const before = saving.current;
+    const save = async () => {
+      next();
+      // A save that is already on its way finishes first, and this one builds on it.
+      const start = (await before) ?? base;
       const receipts = [];
-      if (pending.length) next();
       for (const path of pending) receipts.push(await uploadFile(path, files.get(path)!));
+      if (pending.length) next();
+      return (await publish(content, start, receipts)).version;
+    };
+    try {
+      const saved = save();
+      const ending = saved.catch(() => undefined);
+      saving.current = ending;
+      const version = await saved.finally(() => {
+        if (saving.current === ending) saving.current = null;
+      });
+      onPublished({ content, version });
+      if (local) return show({ name: 'live' });
       next();
-      const { version } = await publish(content, base, receipts);
-      onPublished({ content, version }, pending);
-      if (local) return setStep({ name: 'live' });
-      next();
-      const live = await waitUntilLive(version, leaving.current!.signal);
-      setStep(live ? { name: 'live' } : { name: 'slow' });
+      const live = await waitUntilLive(version, signal);
+      show(live ? { name: 'live' } : { name: 'slow' });
     } catch (error) {
+      if (signal.aborted) return;
       if (error instanceof EditorError && error.current) {
-        setStep({ name: 'idle' });
+        show({ name: 'idle' });
         onConflict(error.current);
       } else
-        setStep({
+        show({
           name: 'failed',
           message: error instanceof Error ? error.message : 'Something went wrong. Try again.',
         });
     }
   };
-  return { step, run, reset: () => setStep({ name: 'idle' }) };
+  const reset = () => {
+    stopFollowing();
+    setStep({ name: 'idle' });
+  };
+  return { step, run, reset };
 }

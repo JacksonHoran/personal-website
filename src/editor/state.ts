@@ -21,6 +21,13 @@ export interface EditorState {
 export type EditorAction =
   /** A change on its own never joins a burst of typing. */
   | { type: 'set'; path: string; value: unknown; time: number; alone?: boolean }
+  /**
+   * Changes a field from what it holds at that moment. For work that takes a while, such as preparing a photo.
+   * If the thing around the field is gone by then, nothing happens.
+   */
+  | { type: 'update'; path: string; change(value: unknown): unknown }
+  /** Another tab changed the draft they share. It can be undone, in case both were typing. */
+  | { type: 'follow'; base: Published; draft: SiteContent }
   | { type: 'undo' }
   | { type: 'redo' }
   /** Replaces the whole draft, for example with an older version. It can be undone. */
@@ -51,6 +58,20 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
       const past = sameBurst ? state.past : remember(state);
       return { ...state, draft, past, future: [], typing: alone ? null : { path, time } };
     }
+    case 'update': {
+      const { path, change } = action;
+      if (getAt(state.draft, path.slice(0, path.lastIndexOf('.'))) === undefined) return state;
+      const value = change(getAt(state.draft, path));
+      return editorReducer(state, { type: 'set', path, value, time: 0, alone: true });
+    }
+    case 'follow':
+      return {
+        base: action.base,
+        draft: action.draft,
+        past: same(action.draft, state.draft) ? state.past : remember(state),
+        future: [],
+        typing: null,
+      };
     case 'undo': {
       const draft = state.past.at(-1);
       if (!draft) return state;

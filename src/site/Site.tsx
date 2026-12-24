@@ -32,6 +32,8 @@ interface Props {
 
 /** The time a card takes to leave before the next one enters. It matches the CSS. */
 const SWAP_MS = 380;
+/** Wheel events closer together than this are one turn of the wheel, or one swipe on a trackpad. */
+const WHEEL_PAUSE_MS = 200;
 
 export function Site({ content, onReady, onSign }: Props) {
   const mark = useMark();
@@ -93,9 +95,18 @@ export function Site({ content, onReady, onSign }: Props) {
 
   useEffect(() => {
     const el = root.current;
+    let last = -Infinity;
+    let inCard = false;
     // React listens for wheel events passively, and a passive listener cannot stop the page from moving.
     const onWheel = (e: WheelEvent) => {
-      if (e.target instanceof Element && e.target.closest('dialog')) return;
+      // A pinch on a trackpad arrives as a wheel with Ctrl held down. Both are for making the page larger.
+      if (e.ctrlKey) return;
+      const target = e.target instanceof Element ? e.target : null;
+      if (target?.closest('dialog')) return;
+      // A turn that starts in a tall card stays there, so he does not ride off when the card reaches its end.
+      if (e.timeStamp - last > WHEEL_PAUSE_MS) inCard = canScroll(target?.closest('.card'), e.deltaY);
+      last = e.timeStamp;
+      if (inCard) return;
       if (ride.current?.scroll(e.deltaY + e.deltaX)) e.preventDefault();
     };
     el?.addEventListener('wheel', onWheel, { passive: false });
@@ -221,6 +232,13 @@ export function Site({ content, onReady, onSign }: Props) {
       <ResumeDialog content={content} open={resumeOpen} onClose={() => setResumeOpen(false)} />
     </main>
   );
+}
+
+/** Whether there is more to see in the direction of the wheel. */
+function canScroll(el: Element | null | undefined, deltaY: number) {
+  if (!el || !deltaY) return false;
+  // Browsers round these numbers, so the end may be a pixel away.
+  return deltaY < 0 ? el.scrollTop > 0 : el.scrollTop + el.clientHeight < el.scrollHeight - 1;
 }
 
 /** Follows a value a moment later, so the old card can leave before the new one arrives. */

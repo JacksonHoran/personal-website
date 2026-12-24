@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { DAYLIGHT_LUMINANCE, HEX, luminance } from './color';
+import { hasPhoneNumber } from './phone';
 import { plainText } from './rich-text';
 import { STOP_IDS } from './stops';
 
@@ -68,15 +69,13 @@ export type UiKey = keyof typeof UI_LABELS;
 
 // Tabs and line breaks are the only control characters a person can type on purpose.
 const CONTROL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/;
-// A North American phone number in any common spelling.
-const PHONE = /(?:\+?1[ .-]?)?\(?\b\d{3}\)?[ .-]?\d{3}[ .-]\d{4}\b/;
 
 const text = (max: number, read = (typed: string) => typed) =>
   z
     .string()
     .max(max, `Keep this under ${max} characters`)
     .refine((s) => !CONTROL.test(s), 'This contains characters that cannot be shown')
-    .refine((s) => !PHONE.test(read(s)), 'This looks like a phone number. Phone numbers stay off the site');
+    .refine((s) => !hasPhoneNumber(read(s)), 'This looks like a phone number. Phone numbers stay off the site');
 /** Text that may be bold, italic or underlined. It is checked the way a visitor reads it, without the marks. */
 const styled = (max: number) => text(max, plainText);
 const needed = (max: number) => text(max).refine((s) => s.trim() !== '', 'This cannot be empty');
