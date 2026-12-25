@@ -85,26 +85,33 @@ button,
   white-space: nowrap;
   cursor: pointer;
 }
-button:hover,
-.btn:hover {
-  background: var(--text);
-  color: var(--paper);
+/* Only for a mouse. After a tap the button would stay dark until the next one. */
+@media (hover: hover) {
+  button:hover,
+  .btn:hover {
+    background: var(--text);
+    color: var(--paper);
+  }
 }
 .go {
   background: var(--red);
   color: #fff;
 }
-.go:hover {
-  background: #98241b;
-  color: #fff;
+@media (hover: hover) {
+  .go:hover {
+    background: #98241b;
+    color: #fff;
+  }
 }
 .dark {
   background: var(--text);
   color: var(--paper);
 }
-.dark:hover {
-  background: var(--red);
-  color: #fff;
+@media (hover: hover) {
+  .dark:hover {
+    background: var(--red);
+    color: #fff;
+  }
 }
 :focus-visible {
   outline: 3px solid var(--text);

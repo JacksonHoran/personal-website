@@ -189,7 +189,10 @@ The browser tests use a stand-in for GitHub on your own computer. They never tou
 - `content/site.json` holds every word. `src/content/schema.ts` says what it may contain.
 - `src/site/CopyEmail.tsx` is every email button, and the message it shows.
 - `src/site/theme.ts` switches between day and night. The page colors are at the top of `src/app/globals.css`. In the scene, `uNight` goes from 0 to 1, and `lit()` gives a part a color that shines at night.
+- `src/site/use-hands.ts` is swiping, dragging and scrolling. `docs/scrolling.md` explains how it should feel and why.
+- `src/scene/beyond` holds the sides of the planet that the road never reaches. Behind it are records, golf, cycling, cooking and a camper van, one for each interest on the résumé. In the ocean are islands to travel to. They are drawn only from space, and they do not change when you edit the interests.
 - `src/scene` is the 3D ride. `src/site` is everything around it. `src/app` is the pages.
+- The planet is built in the browser, so how soon it shows depends on the download and on the work. `src/site/PreloadRide.tsx` starts the download early. `Ride.create` in `src/scene/ride.ts` shows the bare land first, and the landmarks grow on it as they are built. `src/scene/kit.ts` and `src/scene/land.ts` do most of the work, in steps of a few milliseconds, so measure before and after you change them.
 - `src/content/rich-text.ts` reads and writes the marks for bold, italic and underline. `src/server/resume-pdf.tsx` draws the PDF.
 - `src/editor` is the editor. `src/server` is sign-in, permissions and saving.
 - `docs/comparison` shows every stop next to the prototype. `node scripts/compare.mjs` makes the pictures again.

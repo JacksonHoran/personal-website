@@ -1,8 +1,15 @@
 /* The ride fills the window. Layers from back to front: sky, banner, ocean, canvas, everything else. */
+.sky,
+.banner,
+.planet {
+  z-index: -1;
+}
 .ride {
   position: fixed;
   inset: 0;
   overflow: hidden;
+  /* Swipes belong to the ride, wherever they start (see use-hands.ts). Two fingers still enlarge the words. */
+  touch-action: pinch-zoom;
 }
 .sky,
 .ride canvas {
@@ -50,98 +57,252 @@
   );
 }
 
-/* A flat stand-in for the planet, so the name is readable before any 3D has loaded */
-.ocean {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: min(74vh, 72vw);
-  aspect-ratio: 1;
-  border: min(1.6vh, 1.6vw) solid light-dark(#7cc96b, #2b5560);
-  border-radius: 50%;
-  background: light-dark(#1a7db8, #143a6b);
-  transform: translate(-50%, -50%);
-  transition: opacity 0.6s;
-  pointer-events: none;
-}
-.ready .ocean {
-  opacity: 0;
-}
 .ride canvas {
   opacity: 0;
-  transition: opacity 0.6s;
+  transition: opacity 0.3s;
 }
+.growing canvas,
 .ready canvas {
   opacity: 1;
 }
 
+/* The name, the planet and the buttons, one below the other. The camera fits the planet into its box (see
+   use-planet-frame.ts), so nothing here covers it. */
 .intro {
   position: absolute;
   inset: 0;
-  isolation: isolate;
-  display: grid;
-  place-content: center;
-  justify-items: center;
-  color: #fff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 64px 0 18px;
+  color: var(--ink);
   text-align: center;
-  text-shadow: 0 2px 0 light-dark(#0b5b84, #071a38);
   pointer-events: none;
+  transition: opacity 0.5s;
+}
+/* It leaves slowly and is back at once, because the keyboard focus may go to a button in it. */
+.intro.off {
+  opacity: 0;
+  visibility: hidden;
   transition:
     opacity 0.5s,
     visibility 0.5s;
 }
-/* Deeper water behind the words, for contrast */
-.intro::before {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  top: 50%;
-  left: 50%;
-  width: min(68vh, 68vw);
-  aspect-ratio: 1.35;
-  background: radial-gradient(
-    closest-side,
-    light-dark(rgb(6 58 98 / 46%), rgb(4 16 42 / 60%)) 45%,
-    transparent
-  );
-  transform: translate(-50%, -50%);
+.words {
+  padding: 0 16px;
+  transition: opacity 0.3s;
 }
-.intro.off {
+/* Close by, the planet needs the whole window. It gets it back the same way. */
+.zoomed .words,
+.zoomed .intro .actions {
   opacity: 0;
   visibility: hidden;
+  transition:
+    opacity 0.3s,
+    visibility 0.3s;
 }
-.intro h1 {
-  max-width: min(58vh, 74vw);
-  font-size: min(12vh, 13vw, 98px);
-  line-height: 0.88;
+.words h1 {
+  --one-line: calc(168vw / var(--letters));
+  font-size: max(28px, min(var(--one-line), 9.5vh, 84px));
+  line-height: 0.95;
   letter-spacing: -0.03em;
+  text-wrap: balance;
 }
-.intro p {
-  max-width: min(46vh, 62vw, 330px);
-  margin: 16px 0 18px;
+.words p {
+  margin-top: 6px;
   font-weight: 600;
   line-height: 1.35;
   text-wrap: balance;
 }
-.intro .actions {
-  justify-content: center;
+.planet {
+  flex: 0 1 100vw;
+  width: 100%;
+  min-height: 0;
+  container-type: size;
+  display: grid;
+  place-content: center;
 }
-.intro button,
-.intro .btn {
-  min-height: 50px;
-  padding: 0 21px;
-  text-shadow: none;
+/* A flat stand-in, so the page looks right before any 3D has loaded. The real planet appears in front of it and
+   is a little larger, so it needs no fade of its own. Site.tsx then takes it away. */
+.ocean {
+  width: 73cqmin;
+  aspect-ratio: 1;
+  border: 1.6cqmin solid light-dark(#7cc96b, #2b5560);
+  border-radius: 50%;
+  background: light-dark(#1a7db8, #143a6b);
+}
+.zoom {
+  position: absolute;
+  right: 18px;
+  bottom: 18px;
+  display: grid;
+  overflow: hidden;
+  border-radius: 10px;
+  transition: opacity 0.3s;
+}
+.ride:not(.zoomed) .zoom:not(:has(:focus-visible)) {
+  opacity: 0;
+}
+.zoomed .zoom {
   pointer-events: auto;
 }
-.intro button:disabled {
+.zoom button {
+  display: grid;
+  place-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: var(--button);
+  color: var(--text);
+  cursor: pointer;
+}
+.zoom button + button {
+  border-top: 1px solid var(--line);
+}
+@media (hover: hover) {
+  .zoom button:hover {
+    background: var(--text);
+    color: var(--paper);
+  }
+}
+.zoom button[aria-disabled='true'] {
+  background: var(--button);
+  color: light-dark(#8d99ae, #6d7a97);
+  cursor: default;
+}
+.zoom button:focus-visible {
+  outline-offset: -4px;
+}
+.zoom svg {
+  width: 22px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+}
+.intro .actions {
+  justify-content: center;
+  margin-top: 10px;
+  transition: opacity 0.3s;
+}
+.intro .actions > * {
+  min-height: 50px;
+  padding: 0 21px;
+  pointer-events: auto;
+}
+.intro .actions button:disabled {
   background: var(--red);
   color: #fff;
   cursor: progress;
 }
+
+/* Notes that say what the planet can do. They take no room, so nothing moves when one comes up. */
+.notes {
+  position: relative;
+  height: 0;
+}
+.hint {
+  position: absolute;
+  bottom: 6px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px 7px 11px;
+  border-radius: 10px;
+  background: light-dark(#17263f, #e4eaf7);
+  color: light-dark(#fff, #131c31);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  transition:
+    opacity 0.35s,
+    transform 0.35s cubic-bezier(0.2, 1.4, 0.4, 1),
+    visibility 0.35s;
+}
+.hint.out {
+  opacity: 0;
+  visibility: hidden;
+  transform: translate(-50%, 10px);
+}
+/* The tip points at the planet. */
+.hint::before {
+  content: '';
+  position: absolute;
+  top: -5px;
+  left: 50%;
+  width: 12px;
+  height: 12px;
+  margin-left: -6px;
+  border-radius: 2px;
+  background: inherit;
+  transform: rotate(45deg);
+}
+.hint svg {
+  width: 21px;
+  fill: none;
+  stroke: light-dark(#ffd05c, #c4362b);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.ripple {
+  position: absolute;
+  width: 64px;
+  height: 64px;
+  margin: -32px;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .hintSpin svg {
+    animation: swipe 2.4s ease-in-out infinite;
+  }
+  .hintTap svg {
+    animation: press 2.3s ease-in-out infinite;
+  }
+  .ripple {
+    animation: ripple 1.1s ease-out;
+  }
+}
+@keyframes swipe {
+  0%,
+  100% {
+    transform: translateX(-3px) rotate(-9deg);
+  }
+  50% {
+    transform: translateX(4px) rotate(9deg);
+  }
+}
+@keyframes press {
+  0%,
+  24%,
+  100% {
+    transform: none;
+  }
+  10% {
+    transform: translateY(2px) scale(0.8);
+  }
+}
+@keyframes ripple {
+  from {
+    opacity: 0.95;
+    transform: scale(0.15);
+  }
+  to {
+    opacity: 0;
+    transform: none;
+  }
+}
 /* Without JavaScript nothing can start, so only the résumé link is offered. */
 @media (scripting: none) {
   .start,
-  .who {
+  .zoom {
     display: none;
   }
 }
@@ -161,24 +322,23 @@
 .site-header > * {
   pointer-events: auto;
 }
-.who {
+/* Leads back to the view that the page opens with. There it has nothing to do, so it is not in the page. */
+.home {
+  width: 44px;
   margin-right: auto;
-  padding: 0 4px;
-  background: none;
-  color: var(--ink);
-  font: 800 22px/1 var(--display);
+  padding: 0;
 }
-.who:hover {
-  background: none;
-  color: var(--ink);
-  text-decoration: underline;
+.home svg {
+  width: 24px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.9;
 }
 .site-header .copied,
 .card .copied {
   top: 72px;
   bottom: auto;
 }
-.from-space .who,
 .from-space .controls {
   opacity: 0;
   visibility: hidden;
@@ -201,6 +361,7 @@
   padding: 18px 22px 20px;
   overflow-y: auto;
   overscroll-behavior: contain;
+  touch-action: pinch-zoom;
   border-radius: 14px;
   background: var(--paper);
   pointer-events: auto;
@@ -213,6 +374,16 @@
   opacity: 0;
   visibility: hidden;
   transform: translateY(16px);
+}
+/* There is more in it than fits, so upright swipes scroll the card and sideways ones still ride. */
+.card[data-tall] {
+  touch-action: pan-y pinch-zoom;
+}
+/* Whoever made the page larger moves it with one finger, also from inside the card (see use-hands.ts). */
+.ride[data-enlarged],
+.ride[data-enlarged] .card {
+  overscroll-behavior: auto;
+  touch-action: auto;
 }
 .card h2 {
   font-size: 27px;
@@ -270,8 +441,10 @@
 .card .actions .btn:not(.go, .dark) {
   background: var(--mist);
 }
-.card .actions .btn:not(.go, .dark):hover {
-  background: var(--text);
+@media (hover: hover) {
+  .card .actions .btn:not(.go, .dark):hover {
+    background: var(--text);
+  }
 }
 
 .bar {
@@ -286,8 +459,10 @@
 .bar .map {
   background: var(--mist);
 }
-.bar .map:hover {
-  background: var(--text);
+@media (hover: hover) {
+  .bar .map:hover {
+    background: var(--text);
+  }
 }
 .bar .short {
   display: none;
@@ -303,6 +478,13 @@
   justify-content: space-between;
   height: 44px;
   margin: 0 46px;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.track.sliding,
+.track.sliding button {
+  cursor: grabbing;
 }
 .track::before,
 .fill {
@@ -317,8 +499,9 @@
 }
 .fill {
   left: auto;
-  width: 0;
+  width: var(--at, 0%);
   background: var(--red);
+  pointer-events: none;
 }
 .track button {
   position: relative;
@@ -346,10 +529,41 @@
 .track .past::before {
   border-color: var(--red);
 }
-.track [aria-current]::before {
-  border-color: var(--red);
+.knob {
+  position: absolute;
+  top: 1px;
+  right: calc(var(--at, 0%) - 12px);
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
   background: var(--red);
-  transform: scale(1.35);
+  pointer-events: none;
+}
+.knob::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: inherit;
+  /* Keeps it apart from the dot it has just left. */
+  box-shadow: 0 0 0 2px var(--paper);
+  transition: transform 0.2s;
+}
+.sliding .knob::before {
+  transform: scale(1.4);
+}
+.track .knob span {
+  bottom: calc(100% + 24px);
+  top: auto;
+  left: 50%;
+  padding: 9px 13px;
+  border-radius: 10px;
+  background: var(--text);
+  color: var(--paper);
+  font-size: 17px;
+  font-weight: 700;
+  visibility: visible;
+  transform: translateX(-50%);
 }
 .track span {
   position: absolute;
@@ -361,8 +575,10 @@
   color: light-dark(#b02a20, #ff8d7e);
   font-weight: 700;
 }
-.track button:hover span {
-  text-decoration: underline;
+@media (hover: hover) {
+  .track button:hover span {
+    text-decoration: underline;
+  }
 }
 
 .resume-panel {
@@ -454,6 +670,15 @@
   color: var(--grey);
 }
 
+/* There is room for the name beside the buttons in the header, which leaves more for the planet. */
+@media (min-width: 1100px) {
+  .intro {
+    padding-top: 14px;
+  }
+  .words h1 {
+    --one-line: calc((100vw - 790px) * 1.75 / var(--letters));
+  }
+}
 @media (max-width: 1060px) {
   .track span {
     visibility: hidden;
@@ -470,9 +695,6 @@
   .site-header .btn {
     padding: 0 11px;
     font-size: 15px;
-  }
-  .who {
-    font-size: 18px;
   }
   .banner {
     top: 72px;
@@ -532,22 +754,10 @@
     right: 16px;
   }
 }
-/* The name takes one line per word, which leaves room for the buttons next to it. */
-@media (max-width: 460px) {
-  .who {
-    width: min-content;
-    white-space: normal;
-    text-align: left;
-  }
-}
 @media (max-width: 380px) {
   .site-header .btn {
     padding: 0 9px;
     font-size: 14px;
-  }
-  .who {
-    padding: 0 2px;
-    font-size: 16px;
   }
 }
 @media (max-height: 620px) and (min-width: 641px) {
@@ -561,6 +771,33 @@
 }
 /* A phone on its side. The card takes the right half, so the ride moves to the left half (see aimCamera). */
 @media (max-height: 500px) and (min-aspect-ratio: 5/4) {
+  .intro {
+    display: grid;
+    grid-template: '. planet' 1fr 'words planet' 'actions planet' '. planet' 1fr / 1fr 1fr;
+    gap: 0 8px;
+    padding: 56px 12px 8px;
+  }
+  .words {
+    grid-area: words;
+    align-self: end;
+  }
+  .words h1 {
+    --one-line: calc(80vw / var(--letters));
+    font-size: max(24px, min(var(--one-line), 17vh));
+  }
+  .planet {
+    grid-area: planet;
+    align-self: stretch;
+  }
+  .intro .actions {
+    grid-area: actions;
+    align-self: start;
+    margin-top: 12px;
+  }
+  .hints {
+    grid-area: planet;
+    align-self: end;
+  }
   .banner {
     top: 60px;
     right: 50%;

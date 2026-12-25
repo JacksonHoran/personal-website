@@ -55,6 +55,11 @@ export const UI_LABELS = {
   leadershipHeading: 'Résumé heading, leadership',
   skillsHeading: 'Résumé heading, skills',
   interestsHeading: 'Résumé heading, interests',
+  hintSpin: 'Hint over the whole planet, about turning it',
+  hintTap: 'Hint over the whole planet, about tapping it',
+  zoomIn: 'Zoom in button, for screen readers',
+  zoomOut: 'Zoom out button, for screen readers',
+  startOver: 'Globe button, for screen readers',
   sceneDescription: 'Description of the 3D scene, for screen readers',
   timelineLabel: 'Name of the timeline, for screen readers',
   rideTo: 'Timeline dots, for screen readers. {stop} becomes the stop',
@@ -171,7 +176,15 @@ export const siteSchema = z.strictObject({
     description: needed(200),
     shareImage: imagePath.optional(),
   }),
-  ui: labels(UI_LABELS, needed(200), { night: 'Night mode', emailCopied: 'Email copied' }),
+  ui: labels(UI_LABELS, needed(200), {
+    night: 'Night mode',
+    emailCopied: 'Email copied',
+    hintSpin: 'Give my world a spin',
+    hintTap: 'Tap around and explore',
+    zoomIn: 'Zoom in',
+    zoomOut: 'Zoom out',
+    startOver: 'Back to the start',
+  }),
   stops: z
     .array(stop)
     .refine(

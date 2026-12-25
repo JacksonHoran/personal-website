@@ -2,16 +2,22 @@
 
 import { useEffect, useEffectEvent, useRef, useState, type RefObject } from 'react';
 import type { SiteContent } from '@/content/schema';
-import type { Paint, Ride } from '@/scene/ride';
+import type { Paint, Ride, Zoom } from '@/scene/ride';
+import { frameOf } from './use-planet-frame';
 
-export type RideState = 'loading' | 'ready' | 'failed';
+/** While it is growing, the planet is on show, and the landmarks on it are still being built. */
+export type RideState = 'loading' | 'growing' | 'ready' | 'failed';
 
 interface Options {
   canvas: RefObject<HTMLCanvasElement | null>;
+  /** The empty box on the page that the whole planet has to fit into. */
+  planet: RefObject<HTMLElement | null>;
   content: SiteContent;
   night: boolean;
   onPaint(paint: Paint): void;
   onSign?(field: string): void;
+  onTurning(turning: boolean): void;
+  onTap(): void;
 }
 
 const FONT_WAIT_MS = 2500;
@@ -29,26 +35,28 @@ async function loadFonts() {
   return fonts;
 }
 
-/** The scene is large. Waiting until the page is drawn and idle keeps it from slowing the first view down. */
+/**
+ * The scene is large, so the page is drawn once before it starts. After that it works in short steps and has no
+ * reason to wait for anything else.
+ */
 async function afterFirstView() {
-  if (document.readyState !== 'complete')
-    await new Promise((resolve) => window.addEventListener('load', resolve, { once: true }));
-  await new Promise<unknown>((resolve) =>
-    // Safari has no idle callback.
-    'requestIdleCallback' in window
-      ? requestIdleCallback(resolve, { timeout: 1500 })
-      : setTimeout(resolve, 200),
-  );
+  // A tab in the background is not drawn at all. Its planet can be ready by the time someone looks.
+  if (document.hidden) return;
+  await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve)));
 }
 
 /** Loads the 3D ride after the page is on screen, keeps its content current and cleans up after it. */
-export function useRide({ canvas, content, night, onPaint, onSign }: Options) {
+export function useRide({ canvas, planet, content, night, onPaint, onSign, onTurning, onTap }: Options) {
   const ride = useRef<Ride | null>(null);
   const [state, setState] = useState<RideState>('loading');
   const [stop, setStop] = useState<number | null>(null);
   const [riding, setRiding] = useState(false);
   const [fromSpace, setFromSpace] = useState(true);
+  const [zoom, setZoom] = useState<Zoom>('whole');
+  const [home, setHome] = useState(true);
   const paint = useEffectEvent(onPaint);
+  const turning = useEffectEvent(onTurning);
+  const tapped = useEffectEvent(onTap);
   const sign = useEffectEvent((field: string) => onSign?.(field));
   const current = useEffectEvent(() => ({ content, night }));
 
@@ -56,12 +64,13 @@ export function useRide({ canvas, content, night, onPaint, onSign }: Options) {
     const target = canvas.current;
     if (!target) return;
     const leaving = new AbortController();
+    let finished: Ride | null = null;
     const load = async () => {
       await afterFirstView();
       leaving.signal.throwIfAborted();
       const [{ Ride }, fonts] = await Promise.all([import('@/scene/ride'), loadFonts()]);
       leaving.signal.throwIfAborted();
-      const created = await Ride.create({
+      finished = await Ride.create({
         canvas: target,
         ...current(),
         fonts,
@@ -70,30 +79,42 @@ export function useRide({ canvas, content, night, onPaint, onSign }: Options) {
         onStop: setStop,
         onAutoChange: setRiding,
         onView: setFromSpace,
+        onTurning: (now) => turning(now),
+        onTap: () => tapped(),
+        onZoom: setZoom,
+        onHome: setHome,
         onPaint: (p) => paint(p),
         onSign: (field) => sign(field),
+        onFirstLook: (created) => {
+          // The content or the time of day may have changed since it started.
+          created.setContent(current().content);
+          created.setNight(current().night);
+          // Later would be too late. The planet would show up at the wrong size and then jump.
+          const frame = frameOf(planet.current);
+          if (frame) created.setPlanetFrame(frame);
+          ride.current = created;
+          Object.assign(window, { __ride: created });
+          setState('growing');
+        },
       });
-      // The content or the time of day may have changed while the scene was being built.
-      created.setContent(current().content);
-      created.setNight(current().night);
-      ride.current = created;
-      Object.assign(window, { __ride: created });
       setState('ready');
     };
     load().catch((error: unknown) => {
       if (leaving.signal.aborted) return;
+      ride.current = null;
       console.warn('The 3D ride could not start.', error);
       setState('failed');
     });
     return () => {
       leaving.abort();
-      ride.current?.dispose();
+      // One that is still being built cleans up after itself.
+      finished?.dispose();
       ride.current = null;
     };
-  }, [canvas]);
+  }, [canvas, planet]);
 
   useEffect(() => ride.current?.setContent(content), [content]);
   useEffect(() => ride.current?.setNight(night), [night]);
 
-  return { ride, state, stop, riding, fromSpace };
+  return { ride, state, stop, riding, fromSpace, zoom, home };
 }

@@ -1,18 +1,23 @@
 'use client';
 
-import { useEffect, useRef, useState, type CSSProperties, type MouseEvent } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent } from 'react';
 import { nightSky } from '@/content/color';
 import type { SiteContent } from '@/content/schema';
 import { fillIn, filled, isCareerStop, stopLabel } from '@/content/view';
 import type { Paint } from '@/scene/ride';
 import { CardView } from './CardView';
 import { CopyEmail } from './CopyEmail';
+import { Hint, useHints } from './Hint';
 import { useMark } from './edit-context';
+import { PreloadRide } from './PreloadRide';
 import { ResumeBody } from './Resume';
 import { ResumeDialog } from './ResumeDialog';
 import { ThemeToggle, useNight } from './ThemeToggle';
 import { Timeline } from './Timeline';
+import { useHands } from './use-hands';
+import { usePlanetFrame } from './use-planet-frame';
 import { useRide } from './use-ride';
+import { ZoomButtons } from './ZoomButtons';
 import './site.css';
 
 /** What the editor's preview can ask the site to do. */
@@ -32,8 +37,10 @@ interface Props {
 
 /** The time a card takes to leave before the next one enters. It matches the CSS. */
 const SWAP_MS = 380;
-/** Wheel events closer together than this are one turn of the wheel, or one swipe on a trackpad. */
-const WHEEL_PAUSE_MS = 200;
+/** How far a finger may slip off the globe button and still press it. */
+const SLIP = 24;
+/** The time the planet takes to appear. It matches the CSS. */
+const APPEAR_MS = 300;
 
 export function Site({ content, onReady, onSign }: Props) {
   const mark = useMark();
@@ -41,22 +48,38 @@ export function Site({ content, onReady, onSign }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const sky = useRef<HTMLDivElement>(null);
   const root = useRef<HTMLDivElement>(null);
-  const fill = useRef<HTMLDivElement>(null);
+  const track = useRef<HTMLDivElement>(null);
+  const planet = useRef<HTMLDivElement>(null);
+  const startButton = useRef<HTMLButtonElement>(null);
+  const toStartButton = useRef(false);
   const play = useRef<HTMLButtonElement>(null);
   const [resumeOpen, setResumeOpen] = useState(false);
+  const [sliding, setSliding] = useState(false);
 
   // Sky and progress change on every frame of the ride, so they skip React.
   const onPaint = ({ top, bottom, text, progress }: Paint) => {
     if (sky.current) sky.current.style.background = `linear-gradient(${top}, ${bottom} 74%)`;
     root.current?.style.setProperty('--ink', text);
-    if (fill.current) fill.current.style.width = `${progress * 100}%`;
+    track.current?.style.setProperty('--at', `${progress * 100}%`);
   };
   const night = useNight();
-  const { ride, state, stop, riding, fromSpace } = useRide({ canvas, content, night, onPaint, onSign });
+  const hints = useHints();
+  const { ride, state, stop, riding, fromSpace, zoom, home } = useRide({
+    canvas,
+    planet,
+    content,
+    night,
+    onPaint,
+    onSign,
+    onTurning: hints.onTurning,
+    onTap: hints.onTap,
+  });
   const shown = useDelayed(stop, SWAP_MS);
+  const showing = state === 'growing' || state === 'ready';
+  const appeared = useDelayed(showing, APPEAR_MS);
 
   useEffect(() => {
-    if (state === 'loading') return;
+    if (state === 'loading' || state === 'growing') return;
     onReady?.({
       go(index) {
         ride.current?.go(index);
@@ -74,6 +97,24 @@ export function Site({ content, onReady, onSign }: Props) {
     requestAnimationFrame(() => play.current?.focus({ preventScroll: true }));
   };
   const showPlanet = () => ride.current?.showPlanet();
+  const startOver = (e: MouseEvent) => {
+    // The button disappears with this. A press on the keyboard goes on from the Start button, once that is back.
+    toStartButton.current = !e.detail;
+    ride.current?.reset();
+  };
+  // A browser drops the click when the finger slips, or when it was swiping a moment ago. It always says when the
+  // finger lifts. If the click comes as well, there is nothing left to do for it.
+  const liftOff = (e: PointerEvent) => {
+    if (e.pointerType === 'mouse') return;
+    const { left, right, top, bottom } = e.currentTarget.getBoundingClientRect();
+    const { clientX: x, clientY: y } = e;
+    if (x > left - SLIP && x < right + SLIP && y > top - SLIP && y < bottom + SLIP) ride.current?.reset();
+  };
+  useEffect(() => {
+    if (!home || zoom !== 'whole' || !toStartButton.current) return;
+    toStartButton.current = false;
+    startButton.current?.focus({ preventScroll: true });
+  }, [home, zoom]);
   const openResume = (e: MouseEvent) => {
     // A new tab or window still gets the résumé page.
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
@@ -83,7 +124,7 @@ export function Site({ content, onReady, onSign }: Props) {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.altKey || e.ctrlKey || e.metaKey || resumeOpen) return;
+      if (e.altKey || e.ctrlKey || e.metaKey || resumeOpen || state !== 'ready') return;
       if (e.target instanceof HTMLElement && e.target.closest('input, textarea, select')) return;
       // He rides to the left, so left is forward.
       const direction = e.key === 'ArrowLeft' ? 1 : e.key === 'ArrowRight' ? -1 : null;
@@ -91,27 +132,10 @@ export function Site({ content, onReady, onSign }: Props) {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [resumeOpen, ride]);
+  }, [resumeOpen, state, ride]);
 
-  useEffect(() => {
-    const el = root.current;
-    let last = -Infinity;
-    let inCard = false;
-    // React listens for wheel events passively, and a passive listener cannot stop the page from moving.
-    const onWheel = (e: WheelEvent) => {
-      // A pinch on a trackpad arrives as a wheel with Ctrl held down. Both are for making the page larger.
-      if (e.ctrlKey) return;
-      const target = e.target instanceof Element ? e.target : null;
-      if (target?.closest('dialog')) return;
-      // A turn that starts in a tall card stays there, so he does not ride off when the card reaches its end.
-      if (e.timeStamp - last > WHEEL_PAUSE_MS) inCard = canScroll(target?.closest('.card'), e.deltaY);
-      last = e.timeStamp;
-      if (inCard) return;
-      if (ride.current?.scroll(e.deltaY + e.deltaX)) e.preventDefault();
-    };
-    el?.addEventListener('wheel', onWheel, { passive: false });
-    return () => el?.removeEventListener('wheel', onWheel);
-  }, [ride, state]);
+  useHands(root, ride, state === 'ready');
+  usePlanetFrame(planet, ride, showing);
 
   const links = (
     <>
@@ -148,6 +172,7 @@ export function Site({ content, onReady, onSign }: Props) {
 
   // He has a stop as soon as he has set off once.
   const started = stop !== null;
+  const setOff = started ? 'keepRiding' : 'start';
   const here = shown === null ? undefined : stops[shown];
   const arrived = shown === stop && !fromSpace;
   const banner = here?.visible ? (here.banner ?? '') : '';
@@ -167,7 +192,7 @@ export function Site({ content, onReady, onSign }: Props) {
   return (
     <main
       ref={root}
-      className={`ride ${fromSpace ? 'from-space' : ''} ${state}`}
+      className={`ride ${fromSpace ? 'from-space' : ''} ${fromSpace && zoom !== 'whole' ? 'zoomed' : ''} ${state}`}
       style={firstSky as CSSProperties}
     >
       <div ref={sky} className="sky" />
@@ -178,7 +203,6 @@ export function Site({ content, onReady, onSign }: Props) {
       >
         {banner}
       </p>
-      <div className="ocean" />
       <canvas
         ref={canvas}
         role="img"
@@ -186,33 +210,62 @@ export function Site({ content, onReady, onSign }: Props) {
         data-stop={stop === null ? '' : stops[stop]!.id}
       />
 
-      <section className={`intro ${fromSpace ? '' : 'off'}`}>
-        <h1 {...mark('person.name')}>{person.name}</h1>
-        <p {...mark('person.tagline')}>{person.tagline}</p>
+      <section
+        className={`intro ${fromSpace ? '' : 'off'}`}
+        style={{ '--letters': person.name.length } as CSSProperties}
+      >
+        <div className="words">
+          <h1 {...mark('person.name')}>{person.name}</h1>
+          <p {...mark('person.tagline')}>{person.tagline}</p>
+        </div>
+        <div ref={planet} className="planet">
+          {!appeared && <div className="ocean" />}
+        </div>
+        <Hint
+          ui={ui}
+          ride={ride}
+          hints={hints}
+          active={state === 'ready' && fromSpace && zoom === 'whole' && !resumeOpen}
+        />
         <div className="actions">
           <button
+            ref={startButton}
             className="go start"
-            disabled={state === 'loading'}
+            disabled={state !== 'ready'}
             onClick={start}
-            {...mark(state === 'loading' ? 'ui.loading' : started ? 'ui.keepRiding' : 'ui.start')}
+            {...mark(state === 'ready' ? `ui.${setOff}` : 'ui.loading')}
           >
-            {state === 'loading' ? ui.loading : started ? ui.keepRiding : ui.start}
+            {state === 'ready' ? ui[setOff] : ui.loading}
           </button>
           <a className="btn" href="/resume" onClick={openResume} {...mark('ui.readResume')}>
             {ui.readResume}
           </a>
         </div>
+        <ZoomButtons ui={ui} zoom={zoom} onZoom={(times) => ride.current?.zoomBy(times)} />
       </section>
 
       <header className="site-header">
-        <button className="who" onClick={showPlanet} {...mark('person.name')}>
-          {person.name}
-        </button>
+        {/* It is taken out of the page, not faded out. An iPhone went on showing the button after a fade. */}
+        {!home && (
+          <button
+            className="home"
+            aria-label={ui.startOver}
+            title={ui.startOver}
+            onClick={startOver}
+            onPointerUp={liftOff}
+            {...mark('ui.startOver')}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="8.8" />
+              <path d="M3.2 12h17.6M12 3.2c-5 5-5 12.6 0 17.6M12 3.2c5 5 5 12.6 0 17.6" />
+            </svg>
+          </button>
+        )}
         {links}
       </header>
 
       <section className="controls" aria-label={ui.timelineLabel}>
-        <div className={`card ${arrived && card ? '' : 'out'}`}>
+        <div className={`card ${arrived && card && !sliding ? '' : 'out'}`}>
           {shown !== null && <CardView content={content} stop={shown} onResume={openResume} />}
         </div>
         <Timeline
@@ -220,9 +273,13 @@ export function Site({ content, onReady, onSign }: Props) {
           stop={stop ?? -1}
           riding={riding}
           onGo={(index) => ride.current?.go(index)}
+          onSlide={(at) => {
+            setSliding(at !== null);
+            ride.current?.slide(at);
+          }}
           onMap={showPlanet}
           onToggle={() => ride.current?.toggleAuto()}
-          fillRef={fill}
+          trackRef={track}
           playRef={play}
         />
       </section>
@@ -230,15 +287,9 @@ export function Site({ content, onReady, onSign }: Props) {
         {announcement}
       </p>
       <ResumeDialog content={content} open={resumeOpen} onClose={() => setResumeOpen(false)} />
+      <PreloadRide />
     </main>
   );
-}
-
-/** Whether there is more to see in the direction of the wheel. */
-function canScroll(el: Element | null | undefined, deltaY: number) {
-  if (!el || !deltaY) return false;
-  // Browsers round these numbers, so the end may be a pixel away.
-  return deltaY < 0 ? el.scrollTop > 0 : el.scrollTop + el.clientHeight < el.scrollHeight - 1;
 }
 
 /** Follows a value a moment later, so the old card can leave before the new one arrives. */

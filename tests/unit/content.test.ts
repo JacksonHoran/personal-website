@@ -53,8 +53,12 @@ describe('the night sky', () => {
 
 describe('older versions of the content', () => {
   test('open even though they have no words for the newest buttons', () => {
-    const { night, emailCopied, ...ui } = site.ui;
-    expect(siteSchema.parse({ ...site, ui }).ui).toMatchObject({ night, emailCopied });
+    const added = ['night', 'emailCopied', 'hintSpin', 'hintTap', 'zoomIn', 'zoomOut', 'startOver'] as const;
+    const ui = Object.fromEntries(
+      Object.entries(site.ui).filter(([key]) => !(added as readonly string[]).includes(key)),
+    );
+    const words = siteSchema.parse({ ...site, ui }).ui;
+    for (const key of added) expect(words[key]).toBeTruthy();
   });
   test('but every other label is still needed', () => {
     const ui: Partial<typeof site.ui> = { ...site.ui };
