@@ -46,6 +46,11 @@ export class Globe {
     return this.held || this.push.length() > STILL || this.owed.length() > STILL / GLIDE;
   }
 
+  /** How far it is from standing upright, in radians. */
+  get tilt() {
+    return this.object.quaternion.angleTo(UPRIGHT);
+  }
+
   /** Stops it under a finger. */
   stop() {
     this.sway = 0;

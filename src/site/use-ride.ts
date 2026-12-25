@@ -54,6 +54,7 @@ export function useRide({ canvas, planet, content, night, onPaint, onSign, onTur
   const [riding, setRiding] = useState(false);
   const [fromSpace, setFromSpace] = useState(true);
   const [zoom, setZoom] = useState<Zoom>('whole');
+  const [home, setHome] = useState(true);
   const paint = useEffectEvent(onPaint);
   const turning = useEffectEvent(onTurning);
   const tapped = useEffectEvent(onTap);
@@ -81,6 +82,7 @@ export function useRide({ canvas, planet, content, night, onPaint, onSign, onTur
         onTurning: (now) => turning(now),
         onTap: () => tapped(),
         onZoom: setZoom,
+        onHome: setHome,
         onPaint: (p) => paint(p),
         onSign: (field) => sign(field),
       });
@@ -109,5 +111,5 @@ export function useRide({ canvas, planet, content, night, onPaint, onSign, onTur
   useEffect(() => ride.current?.setContent(content), [content]);
   useEffect(() => ride.current?.setNight(night), [night]);
 
-  return { ride, state, stop, riding, fromSpace, zoom };
+  return { ride, state, stop, riding, fromSpace, zoom, home };
 }

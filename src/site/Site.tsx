@@ -48,7 +48,7 @@ export function Site({ content, onReady, onSign }: Props) {
   const track = useRef<HTMLDivElement>(null);
   const planet = useRef<HTMLDivElement>(null);
   const startButton = useRef<HTMLButtonElement>(null);
-  const outButton = useRef<HTMLButtonElement>(null);
+  const toStartButton = useRef(false);
   const play = useRef<HTMLButtonElement>(null);
   const [resumeOpen, setResumeOpen] = useState(false);
   const [sliding, setSliding] = useState(false);
@@ -61,7 +61,7 @@ export function Site({ content, onReady, onSign }: Props) {
   };
   const night = useNight();
   const hints = useHints();
-  const { ride, state, stop, riding, fromSpace, zoom } = useRide({
+  const { ride, state, stop, riding, fromSpace, zoom, home } = useRide({
     canvas,
     planet,
     content,
@@ -93,11 +93,16 @@ export function Site({ content, onReady, onSign }: Props) {
     requestAnimationFrame(() => play.current?.focus({ preventScroll: true }));
   };
   const showPlanet = () => ride.current?.showPlanet();
-  // The way back out disappears once the whole planet is in view, and the keyboard focus moves on.
+  const startOver = (e: MouseEvent) => {
+    // The button disappears with this. A press on the keyboard goes on from the Start button, once that is back.
+    toStartButton.current = !e.detail;
+    ride.current?.reset();
+  };
   useEffect(() => {
-    if (zoom !== 'whole' || document.activeElement !== outButton.current) return;
+    if (!home || zoom !== 'whole' || !toStartButton.current) return;
+    toStartButton.current = false;
     startButton.current?.focus({ preventScroll: true });
-  }, [zoom]);
+  }, [home, zoom]);
   const openResume = (e: MouseEvent) => {
     // A new tab or window still gets the résumé page.
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
@@ -229,12 +234,11 @@ export function Site({ content, onReady, onSign }: Props) {
 
       <header className="site-header">
         <button
-          ref={outButton}
-          className="way-out"
-          aria-label={ui.map}
-          title={ui.map}
-          onClick={showPlanet}
-          {...mark('ui.map')}
+          className={`home ${home ? 'out' : ''}`}
+          aria-label={ui.startOver}
+          title={ui.startOver}
+          onClick={startOver}
+          {...mark('ui.startOver')}
         >
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <circle cx="12" cy="12" r="8.8" />

@@ -74,6 +74,10 @@ export class Rider {
     this.pedal(0);
   }
 
+  faceForward() {
+    this.heading = Math.PI;
+  }
+
   get facing() {
     return this.heading ? 'left' : 'right';
   }
