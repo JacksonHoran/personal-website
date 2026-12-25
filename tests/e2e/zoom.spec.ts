@@ -85,7 +85,8 @@ test.describe('with two fingers', () => {
     const opacities = (parts: typeof wide) =>
       parts.evaluateAll((all) => all.map((el) => (el.checkVisibility({ opacityProperty: true }) ? 1 : 0)));
     await expect.poll(() => opacities(wide)).toEqual([1, 1, 1]);
-    await expect.poll(() => opacities(near)).toEqual([0, 0]);
+    // The globe is not even in the page then.
+    await expect.poll(() => opacities(near)).toEqual([0]);
 
     const spot = await middle(page);
     const cdp = await page.context().newCDPSession(page);
@@ -113,7 +114,8 @@ test.describe('with two fingers', () => {
     const out = (await page.locator('.home').boundingBox())!;
     for (let i = 0; i < 3; i++) await page.touchscreen.tap(out.x + out.width / 2, out.y + out.height / 2);
     await expect.poll(() => opacities(wide)).toEqual([1, 1, 1]);
-    await expect.poll(() => opacities(near)).toEqual([0, 0]);
+    // The globe is not even in the page then.
+    await expect.poll(() => opacities(near)).toEqual([0]);
     await expect.poll(() => zoomOf(page)).toBe(0);
     await expect(ride(page)).toHaveClass(/from-space/);
   });
@@ -211,7 +213,7 @@ test.describe('the globe button', () => {
       await openWithoutPicture(page);
       const home = page.locator('.home');
       const first = await view(page);
-      await expect(home).toBeHidden();
+      await expect(home).toHaveCount(0);
       // Twice, because the second time must be no different.
       for (let i = 0; i < 2; i++) {
         await wander(page);
@@ -225,7 +227,7 @@ test.describe('the globe button', () => {
           await page.touchscreen.tap(box.x + 22, box.y + 22);
           await page.waitForTimeout(150);
         }
-        await expect(home).toBeHidden();
+        await expect(home).toHaveCount(0);
         await expect.poll(() => view(page)).toEqual(first);
         await expect(page.locator('.intro h1')).toBeVisible();
         await expect(page.locator('.controls')).toBeHidden();
@@ -242,10 +244,10 @@ test.describe('the globe button', () => {
     const first = await view(page);
     const cdp = await page.context().newCDPSession(page);
     const staysHome = async () => {
-      await expect(home).toBeHidden();
+      await expect(home).toHaveCount(0);
       await expect.poll(() => view(page)).toEqual(first);
       await page.waitForTimeout(800);
-      await expect(home).toBeHidden();
+      await expect(home).toHaveCount(0);
     };
     // The planet still rolls. A browser may not even report a click this soon.
     await swipe(page);
@@ -270,12 +272,31 @@ test.describe('the globe button', () => {
     await expect(home).toBeVisible();
   });
 
+  // An iPhone went on showing the button after a fade, with everything else back at the start.
+  test('is gone the moment the finger lifts, without a fade', async ({ page }) => {
+    await openWithoutPicture(page);
+    const home = page.locator('.home');
+    await swipe(page);
+    await expect(home).toBeVisible();
+    const style = await home.evaluate((el) => {
+      const { transitionDuration, animationName, opacity } = getComputedStyle(el);
+      return { transitionDuration, animationName, opacity };
+    });
+    expect(style).toEqual({ transitionDuration: '0s', animationName: 'none', opacity: '1' });
+    const left = await home.evaluate((el) => {
+      const lift = { pointerType: 'touch', clientX: 32, clientY: 30, bubbles: true };
+      el.dispatchEvent(new PointerEvent('pointerup', lift));
+      return new Promise((resolve) => setTimeout(() => resolve(document.querySelectorAll('.home').length)));
+    });
+    expect(left).toBe(0);
+  });
+
   test('stays away while nobody has touched anything', async ({ page }) => {
     await openWithoutPicture(page);
     // The planet sways by itself in that time.
     await expect(page.getByText(site.ui.hintSpin)).toBeVisible();
     for (let i = 0; i < 10; i++) {
-      await expect(page.locator('.home')).toBeHidden();
+      await expect(page.locator('.home')).toHaveCount(0);
       await page.waitForTimeout(250);
     }
   });
@@ -297,9 +318,9 @@ test('a wheel that is still gliding does not bring the globe button back', async
   await glide();
   await expect(home).toBeVisible();
   await home.click();
-  await expect(home).toBeHidden();
+  await expect(home).toHaveCount(0);
   await page.waitForTimeout(2000);
-  await expect(home).toBeHidden();
+  await expect(home).toHaveCount(0);
   await expect.poll(async () => (await info(page)).turned).toBeLessThan(0.02);
   // A new turn of the wheel counts again.
   await glide();
@@ -314,7 +335,7 @@ test('the globe leads back out, and the keyboard goes on from the start button',
   await expect(out).toHaveAccessibleName(site.ui.startOver);
   await out.focus();
   await page.keyboard.press('Enter');
-  await expect(out).toBeHidden();
+  await expect(out).toHaveCount(0);
   await expect.poll(() => zoomOf(page)).toBe(0);
   await expect(page.locator('button.start')).toBeFocused();
   await page.keyboard.press('Enter');
