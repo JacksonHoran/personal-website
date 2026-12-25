@@ -69,6 +69,8 @@ const GLIDE = 12;
 /** The fastest he goes after a push, and for the wheel. */
 const TOP_SPEED = 26;
 const TOP_SCROLL_SPEED = 40;
+/** How quickly he catches up with a finger on the timeline, and the fastest he goes to do so. */
+const SLIDE = { ease: 11, most: 120 };
 /** The furthest the wheel can get ahead of him, so he stops soon after it does. */
 const MOST_OWED = 12;
 const FIELD_OF_VIEW = 30;
@@ -150,6 +152,12 @@ export class Ride {
   private position = 0;
   private velocity = 0;
   private goal: number | null = null;
+  /** He rushes to the goal, because a finger on the timeline waits for him. */
+  private rushing = false;
+  /** Where that finger is, from 0 at the first dot to 1 at the last. */
+  private slid: number | null = null;
+  /** How far the timeline is ahead of him. It stays under the finger, and then waits for him to catch up. */
+  private ahead = 0;
   private auto = false;
   private started = false;
   private paused = false;
@@ -340,6 +348,7 @@ export class Ride {
     this.position = this.along * GAP;
     this.owed = 0;
     this.goal = SPOTS[stop]! * GAP;
+    this.rushing = false;
     if (this.calm) this.position = this.goal;
     if (SPOTS[stop] === LAST) this.setAuto(false);
   }
@@ -351,6 +360,22 @@ export class Ride {
     const stops = direction > 0 ? this.career : [...this.career].reverse();
     const to = stops.find((s) => (SPOTS[s]! - from) * direction > 0.1);
     if (to !== undefined) this.go(to);
+  }
+
+  /** Follows a finger along the timeline, from 0 to 1. Without one he rolls on to the closest dot. */
+  slide(at: number | null) {
+    const gaps = this.career.length - 1;
+    if (gaps < 1 || (at ?? this.slid) === null) return;
+    if (this.slid === null) {
+      this.takeOver();
+      // Past the last dot he is on his way to the first one, and the timeline shows him there.
+      this.position = (this.along > LAST + 0.5 ? this.along - N : this.along) * GAP;
+      this.velocity = this.owed = 0;
+    }
+    this.goal = this.roadAt(at ?? Math.round(this.slid! * gaps) / gaps) * GAP;
+    this.rushing = true;
+    this.slid = at;
+    if (this.calm) this.position = this.goal;
   }
 
   /** Switches the autopilot without touching anything else. */
@@ -430,7 +455,8 @@ export class Ride {
     this.position = stretch * GAP;
     this.velocity = 0;
     this.owed = 0;
-    this.goal = null;
+    this.goal = this.slid = null;
+    this.ahead = 0;
     this.setView(0);
     this.distance = 0;
     this.zoom = this.zoomGoal = 0;
@@ -474,6 +500,8 @@ export class Ride {
   private pose(dt: number, t: number) {
     uTime.value = this.calm ? 0 : t;
     this.move(dt);
+    if (this.slid !== null) this.ahead = this.slid - this.progress;
+    else this.ahead *= Math.abs(this.ahead) < 0.0005 ? 0 : Math.exp(-dt * SLIDE.ease);
     this.lightUp(dt);
     this.globe.update(dt, !this.distanceGoal);
     if (this.globe.turning !== this.turning) this.events.onTurning((this.turning = this.globe.turning));
@@ -552,6 +580,21 @@ export class Ride {
 
   private move(dt: number) {
     const along = this.along;
+    if (this.goal !== null && this.rushing) {
+      const left = this.goal - this.position;
+      const most = SLIDE.most * dt;
+      const step = clamp(left * (1 - Math.exp(-dt * SLIDE.ease)), -most, most);
+      this.position += step;
+      // The last bit to the dot is no reason to turn round.
+      const rides = this.slid !== null || Math.abs(left) > GAP;
+      this.velocity = rides && dt ? clamp(step / dt, -TOP_SCROLL_SPEED, TOP_SCROLL_SPEED) : 0;
+      if (Math.abs(left) < 0.02) {
+        this.position = this.goal;
+        this.goal = null;
+        this.velocity = 0;
+      }
+      return;
+    }
     if (this.goal !== null) {
       const left = this.goal - this.position;
       const limit = 9 + Math.abs(left) * 0.35;
@@ -603,6 +646,13 @@ export class Ride {
     return 1;
   }
 
+  /** The other way round: the stretch of road that belongs to a place on the timeline. */
+  private roadAt(progress: number) {
+    const at = progress * (this.career.length - 1);
+    const k = Math.min(Math.floor(at), this.career.length - 2);
+    return lerp(SPOTS[this.career[k]!]!, SPOTS[this.career[k + 1]!]!, at - k);
+  }
+
   /** Moves the lights toward day or night at a steady pace. */
   private lightUp(dt: number) {
     const change = this.calm ? 1 : dt / DUSK_SECONDS;
@@ -631,7 +681,7 @@ export class Ride {
       top: mix('top'),
       bottom: mix('bottom'),
       text: mix('text'),
-      progress: Math.round(this.progress * 2000) / 2000,
+      progress: Math.round(clamp(this.progress + this.ahead, 0, 1) * 2000) / 2000,
     };
     const key = Object.values(paint).join();
     if (key === this.painted) return;

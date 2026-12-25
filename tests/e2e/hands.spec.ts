@@ -126,6 +126,99 @@ test.describe('on a phone', () => {
   });
 });
 
+/** The middle of a dot, and of the spots between two of them. */
+async function dots(page: Page) {
+  const line = (await page.locator('.track').boundingBox())!;
+  const last = (await page.locator('.track button').count()) - 1;
+  return (k: number): Spot => [line.x + line.width * (1 - k / last), line.y + 13];
+}
+const knob = async (page: Page) => {
+  const box = (await page.locator('.knob').boundingBox())!;
+  return box.x + box.width / 2;
+};
+const labelled = (page: Page, k: number) => page.locator('.track button span').nth(k).innerText();
+
+test.describe('the timeline on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test('a finger slides him along it, and he ends up at the closest stop', async ({ page }) => {
+    await startWithoutPicture(page);
+    await atStop(page, 'boston');
+    const dot = await dots(page);
+    const names = await page.locator('.track button').evaluateAll((all) => all.map((b) => b.textContent));
+    const cdp = await page.context().newCDPSession(page);
+    const card = page.locator('.card');
+    await touch(cdp, 'touchStart', dot(0));
+    for (let k = 0.25; k <= 5.3; k += 0.25) await touch(cdp, 'touchMove', dot(k));
+    // The knob is under the finger, the name above it, and the card is out of the way.
+    await expect.poll(async () => Math.abs((await knob(page)) - dot(5.25)[0])).toBeLessThan(2);
+    await expect(page.locator('.knob')).toHaveText(names[5]!);
+    await expect(card).toBeHidden();
+    // Nobody can see him pass the stops in between, but he must have been quick.
+    const far = async () => (await info(page)).along;
+    await expect.poll(far, { timeout: 2500 }).toBeGreaterThan(6);
+    // The finger may drift off the bar. It still leads.
+    const [x] = dot(3.7);
+    for (let i = 1; i <= 10; i++)
+      await touch(cdp, 'touchMove', [dot(5.25)[0] + ((x - dot(5.25)[0]) * i) / 10, 600]);
+    await expect(page.locator('.knob')).toHaveText(names[4]!);
+    await touch(cdp, 'touchEnd');
+
+    await expect(page.locator('.track [aria-current]')).toHaveText(names[4]!);
+    await expect.poll(async () => Math.abs((await knob(page)) - dot(4)[0])).toBeLessThan(0.5);
+    await expect(card).toBeVisible();
+    await expect(page.locator('.knob')).toHaveText('');
+    // He stays there. The autopilot is off, and no dot was pressed.
+    expect((await info(page)).riding).toBe(false);
+    const stretch = 9;
+    await expect.poll(far).toBe(stretch);
+    await page.waitForTimeout(1200);
+    expect(await far()).toBe(stretch);
+
+    // A tap still picks a stop.
+    await page.touchscreen.tap(...dot(1));
+    await expect(page.locator('.track [aria-current]')).toHaveText(names[1]!, { timeout: 15_000 });
+  });
+
+  test('it goes from one end to the other and never past them', async ({ page }) => {
+    await startWithoutPicture(page);
+    await atStop(page, 'boston');
+    const dot = await dots(page);
+    const last = (await page.locator('.track button').count()) - 1;
+    const cdp = await page.context().newCDPSession(page);
+    for (const [from, to, end] of [
+      [0, last + 2, last],
+      [last, -2, 0],
+    ] as const) {
+      await touch(cdp, 'touchStart', dot(from));
+      for (let i = 1; i <= 12; i++) await touch(cdp, 'touchMove', dot(from + ((to - from) * i) / 12));
+      await touch(cdp, 'touchEnd');
+      await expect(page.locator('.track button').nth(end)).toHaveAttribute('aria-current', 'step');
+      await expect.poll(async () => Math.abs((await knob(page)) - dot(end)[0])).toBeLessThan(0.5);
+    }
+    await expect.poll(async () => (await info(page)).along).toBe(0);
+  });
+});
+
+test('the mouse slides along the timeline too, and a click between two dots picks the closest', async ({
+  page,
+}) => {
+  await startWithoutPicture(page);
+  await atStop(page, 'boston');
+  const dot = await dots(page);
+  await page.mouse.move(...dot(0));
+  await page.mouse.down();
+  await page.mouse.move(...dot(3.2), { steps: 12 });
+  await expect(page.locator('.knob')).toHaveText(await labelled(page, 3));
+  await page.mouse.up();
+  await expect(page.locator('.track button').nth(3)).toHaveAttribute('aria-current', 'step');
+  await isStill(page);
+  await page.mouse.click(...dot(4.4));
+  await expect(page.locator('.track button').nth(4)).toHaveAttribute('aria-current', 'step');
+  await page.locator('.track button').nth(2).press('Enter');
+  await expect(page.locator('.track button').nth(2)).toHaveAttribute('aria-current', 'step');
+});
+
 test.describe('the whole planet', () => {
   test.use({ hasTouch: true });
 

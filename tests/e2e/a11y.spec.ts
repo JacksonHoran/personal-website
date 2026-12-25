@@ -19,10 +19,11 @@ test('the opening view, a stop and the résumé panel', async ({ page }) => {
   await openRide(page);
   await check(page);
   await page.getByRole('button', { name: site.ui.zoomIn }).press('Enter');
-  await expect(page.locator('.begin')).toBeVisible();
+  await expect(page.locator('.way-out')).toBeVisible();
   await page.waitForTimeout(500);
   await check(page);
-  await page.locator('.begin').click();
+  await page.locator('.way-out').click();
+  await page.locator('button.start').click();
   for (const [id, at] of [
     ['medway', 2],
     ['skills', 12],
