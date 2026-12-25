@@ -75,10 +75,11 @@ export function Site({ content, onReady, onSign }: Props) {
     onTap: hints.onTap,
   });
   const shown = useDelayed(stop, SWAP_MS);
-  const appeared = useDelayed(state, APPEAR_MS) === 'ready';
+  const showing = state === 'growing' || state === 'ready';
+  const appeared = useDelayed(showing, APPEAR_MS);
 
   useEffect(() => {
-    if (state === 'loading') return;
+    if (state === 'loading' || state === 'growing') return;
     onReady?.({
       go(index) {
         ride.current?.go(index);
@@ -123,7 +124,7 @@ export function Site({ content, onReady, onSign }: Props) {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.altKey || e.ctrlKey || e.metaKey || resumeOpen) return;
+      if (e.altKey || e.ctrlKey || e.metaKey || resumeOpen || state !== 'ready') return;
       if (e.target instanceof HTMLElement && e.target.closest('input, textarea, select')) return;
       // He rides to the left, so left is forward.
       const direction = e.key === 'ArrowLeft' ? 1 : e.key === 'ArrowRight' ? -1 : null;
@@ -131,10 +132,10 @@ export function Site({ content, onReady, onSign }: Props) {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [resumeOpen, ride]);
+  }, [resumeOpen, state, ride]);
 
   useHands(root, ride, state === 'ready');
-  usePlanetFrame(planet, ride, state === 'ready');
+  usePlanetFrame(planet, ride, showing);
 
   const links = (
     <>
@@ -230,11 +231,11 @@ export function Site({ content, onReady, onSign }: Props) {
           <button
             ref={startButton}
             className="go start"
-            disabled={state === 'loading'}
+            disabled={state !== 'ready'}
             onClick={start}
-            {...mark(state === 'loading' ? 'ui.loading' : `ui.${setOff}`)}
+            {...mark(state === 'ready' ? `ui.${setOff}` : 'ui.loading')}
           >
-            {state === 'loading' ? ui.loading : ui[setOff]}
+            {state === 'ready' ? ui[setOff] : ui.loading}
           </button>
           <a className="btn" href="/resume" onClick={openResume} {...mark('ui.readResume')}>
             {ui.readResume}

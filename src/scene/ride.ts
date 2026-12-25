@@ -56,6 +56,8 @@ export interface Frame {
 }
 
 export interface RideOptions extends RideEvents {
+  /** The bare planet can be shown. The landmarks grow on it while the rest is being built. */
+  onFirstLook(ride: Ride): void;
   canvas: HTMLCanvasElement;
   content: SiteContent;
   fonts: Fonts;
@@ -115,11 +117,13 @@ const LIGHT_CLOSE: typeof LIGHT_ON_ROAD = {
 
 const SLICE_MS = 5;
 
-/** Lets the browser handle clicks and draw before the next bit of work. */
-const breathe = () => {
-  if ('scheduler' in window && 'yield' in window.scheduler) return window.scheduler.yield();
-  // A timer would do as well, but browsers make each one wait 4 ms, which adds up to almost as much as the work.
-  return new Promise<void>((resolve) => {
+/**
+ * Lets the browser handle clicks and draw before the next bit of work. A timer would do as well, but browsers make
+ * each one wait 4 ms, which adds up to almost as much as the work. `scheduler.yield` goes the other way. It comes
+ * back before anything else gets a turn, and then the planet is not drawn until everything on it is built.
+ */
+const breathe = () =>
+  new Promise<void>((resolve) => {
     const { port1, port2 } = new MessageChannel();
     port1.onmessage = () => {
       port1.close();
@@ -127,16 +131,25 @@ const breathe = () => {
     };
     port2.postMessage(null);
   });
-};
 
-/** Runs a long job a few milliseconds at a time and lets the browser do its own work in between. */
-async function inSlices(job: Generator<void>, signal: AbortSignal) {
+/**
+ * Runs a long job a few milliseconds at a time and lets the browser do its own work in between. It says how long
+ * both took.
+ */
+async function inSlices(
+  job: Generator<void>,
+  signal: AbortSignal,
+  onSlice?: (worked: number, waited: number) => void,
+) {
   let start = performance.now();
   while (!job.next().done) {
-    if (performance.now() - start < SLICE_MS) continue;
+    const pause = performance.now();
+    if (pause - start < SLICE_MS) continue;
     await breathe();
     signal.throwIfAborted();
-    start = performance.now();
+    const end = performance.now();
+    onSlice?.(pause - start, end - pause);
+    start = end;
   }
 }
 
@@ -244,29 +257,42 @@ export class Ride {
   /** Milliseconds until that work starts. The page finishes loading first. */
   private settling = 900;
 
-  /** Builds and draws the scene in short slices, so the page stays responsive while it loads. */
+  /** Milliseconds that may go into drawing while the rest is still being built. See `create`. */
+  private toDraw = 0;
+
+  /**
+   * Builds the scene in short slices, so the page stays responsive while it loads. The planet comes first and is
+   * shown as soon as the graphics card is ready for it, and everything else grows on it.
+   */
   static async create(options: RideOptions) {
     const { signal } = options;
     await breathe();
     const ride = new Ride(options);
     const { renderer, scene, camera, stage } = ride;
+    let firstLook: Promise<void> | undefined;
     try {
       await breathe();
-      await inSlices(ride.build(), signal);
-      await renderer.compileAsync(scene, camera);
+      await inSlices(ride.buildPlanet(), signal);
+      firstLook = renderer.compileAsync(scene, camera).then(() => {
+        if (signal.aborted) return;
+        ride.resize();
+        options.onFirstLook(ride);
+        ride.toDraw = 0;
+        ride.listen();
+        ride.resume();
+      });
+      // Drawing gets half as much time as building. Otherwise a slow device would hardly do anything but draw.
+      await inSlices(ride.buildRest(), signal, (worked, waited) => {
+        ride.toDraw = Math.min(ride.toDraw + worked / 2 - waited, 50);
+      });
+      await firstLook;
       signal.throwIfAborted();
-      // Nobody sees these pictures, so one pixel of each is enough.
-      renderer.setScissor(0, 0, 1, 1);
-      renderer.setScissorTest(true);
-      await inSlices(
-        stage.partByPart(() => renderer.render(scene, camera)),
-        signal,
-      );
-      renderer.setScissorTest(false);
-      ride.listen();
-      ride.resume();
+      stage.opening = false;
+      ride.toDraw = Infinity;
       return ride;
     } catch (error) {
+      // The graphics card may still be busy with what is about to go.
+      await firstLook?.catch(() => {});
       ride.dispose();
       throw error;
     }
@@ -287,13 +313,14 @@ export class Ride {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.stage = new Stage(content, fonts, calm);
+    this.stage.opening = true;
     this.night = this.nightGoal = night ? 1 : 0;
     this.quality = new QualityGovernor((step) => this.applyQuality(step));
     this.resizing = new ResizeObserver(() => this.resize());
     this.setContent(content);
   }
 
-  private *build() {
+  private *buildPlanet() {
     const { sunlight, skylight, stage, scene, globe } = this;
     sunlight.castShadow = true;
     sunlight.shadow.mapSize.set(2048, 2048);
@@ -309,14 +336,15 @@ export class Ride {
     this.renderer.compile(scene, this.camera);
     yield;
     yield* buildLand(stage);
-    this.renderer.compile(scene, this.camera);
-    this.renderer.compile(samples(), this.camera, scene);
+  }
+
+  private *buildRest() {
+    const { stage } = this;
+    this.renderer.compile(samples(), this.camera, this.scene);
     yield;
     yield* buildPlaces(stage);
     yield* buildPlants(stage);
     yield* buildOcean(stage);
-    this.resize();
-    this.pose(0, 0);
     this.farSide = buildFarSide(stage);
   }
 
@@ -534,6 +562,7 @@ export class Ride {
     this.zoom = this.zoomGoal = 0;
     this.spin = 0;
     this.globe.reset();
+    this.stage.growUp();
     this.setAuto(false);
   }
 
@@ -867,6 +896,7 @@ export class Ride {
 
   private readonly frame = (now: number) => {
     this.frameRequest = requestAnimationFrame(this.frame);
+    if (this.toDraw < 0) return;
     const ms = this.lastFrame ? now - this.lastFrame : 16;
     this.lastFrame = now;
     if (this.held) return;
@@ -877,6 +907,7 @@ export class Ride {
       this.farSide = null;
       forgetShapes();
     }
+    this.stage.growUp(ms / 1000);
     this.step(Math.min(0.05, ms / 1000), now / 1000);
   };
 

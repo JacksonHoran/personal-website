@@ -56,7 +56,7 @@ test('the planet has its own place from the first moment it shows', async ({ pag
   await page.addInitScript(() => {
     const seen = window as unknown as { __ride?: { planetFrame: unknown }; __first?: unknown };
     new MutationObserver((_, watching) => {
-      if (!document.querySelector('.ride.ready')) return;
+      if (!document.querySelector('.ride.growing')) return;
       watching.disconnect();
       seen.__first = { ...(seen.__ride!.planetFrame as object) };
     }).observe(document, { subtree: true, attributeFilter: ['class'] });
@@ -65,6 +65,25 @@ test('the planet has its own place from the first moment it shows', async ({ pag
   await expect(page.locator('.ride.ready')).toBeVisible();
   const first = await page.evaluate(() => (window as unknown as { __first?: unknown }).__first);
   expect(first).toEqual(await page.locator('.planet').boundingBox());
+});
+
+test('the planet shows while its landmarks are still being built, and the ride waits for them', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const seen: string[] = [];
+    Object.assign(window, { __states: seen });
+    new MutationObserver(() => {
+      const state = document.querySelector('.ride')?.className.match(/loading|growing|ready/)?.[0];
+      if (!state) return;
+      const line = `${state}, start ${document.querySelector('.start')!.matches(':disabled') ? 'off' : 'on'}`;
+      if (seen.at(-1) !== line) seen.push(line);
+    }).observe(document, { subtree: true, attributeFilter: ['class', 'disabled'] });
+  });
+  await openRide(page);
+  await expect(page.locator('.ride.ready')).toBeVisible();
+  const states = await page.evaluate(() => (window as unknown as { __states: string[] }).__states);
+  expect(states).toEqual(['growing, start off', 'ready, start on']);
 });
 
 test('the flat planet is gone once the real one is there', async ({ page }) => {
