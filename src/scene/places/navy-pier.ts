@@ -380,9 +380,7 @@ export function* buildNavyPier(spot: Spot) {
     yield;
   }
   // The pier is long enough to feel the curve of the planet, so its ends come down to the water.
-  const { position } = k;
-  for (let i = 0; i < position.length; i += 3)
-    position[i + 1]! -= (position[i]! ** 2 + position[i + 2]! ** 2) / (2 * R);
+  k.move((p) => p.setY(p.y - (p.x ** 2 + p.z ** 2) / (2 * R)));
   const pier = k.mesh();
   yield;
 
