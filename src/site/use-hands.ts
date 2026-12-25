@@ -53,6 +53,7 @@ export function useHands(root: RefObject<HTMLElement | null>, ride: RefObject<Ri
     };
 
     const onDown = (e: PointerEvent) => {
+      spent = true;
       if (e.pointerType === 'touch') {
         // A finger that left without a word must not count as one of two.
         if (e.isPrimary) fingers.clear();
@@ -67,8 +68,8 @@ export function useHands(root: RefObject<HTMLElement | null>, ride: RefObject<Ri
       hand = null;
       swiped = false;
       const target = e.target as Element;
-      // The timeline reads its own slides (see use-slider.ts).
-      if (e.button !== 0 || target.closest('dialog, .track')) return;
+      // The timeline reads its own slides (see use-slider.ts), and the globe in the corner is only ever pressed.
+      if (e.button !== 0 || target.closest('dialog, .track, .home')) return;
       // With a mouse, people select words on the card.
       const mouse = e.pointerType === 'mouse';
       if (mouse && target !== canvas) return;
@@ -130,6 +131,8 @@ export function useHands(root: RefObject<HTMLElement | null>, ride: RefObject<Ri
     };
 
     let last = -Infinity;
+    /** Someone pressed something since the wheel began to turn. What still comes from it moves nothing. */
+    let spent = false;
     let sum = 0;
     let started = false;
     let inCard = false;
@@ -141,6 +144,9 @@ export function useHands(root: RefObject<HTMLElement | null>, ride: RefObject<Ri
       if (e.ctrlKey) {
         if (!ride.current?.onPlanet) return;
         e.preventDefault();
+        if (e.timeStamp - last > WHEEL_PAUSE_MS) spent = false;
+        last = e.timeStamp;
+        if (spent) return;
         const amount = Math.max(-PINCH.most, Math.min(PINCH.most, e.deltaY));
         if (!gesture) ride.current.zoomBy(Math.exp(-amount * PINCH.speed), { x: e.clientX, y: e.clientY });
         return;
@@ -148,7 +154,7 @@ export function useHands(root: RefObject<HTMLElement | null>, ride: RefObject<Ri
       const { deltaX, deltaY, timeStamp } = e;
       if (timeStamp - last > WHEEL_PAUSE_MS) {
         sum = 0;
-        started = false;
+        started = spent = false;
         // A turn that starts in a tall card stays there, so he does not ride off when the card reaches its end.
         inCard = Math.abs(deltaY) >= Math.abs(deltaX) && canScroll(target.closest('.card'), deltaY);
       }
@@ -156,6 +162,7 @@ export function useHands(root: RefObject<HTMLElement | null>, ride: RefObject<Ri
       if (inCard) return;
       // Also stops the browser from going back a page on a sideways swipe.
       e.preventDefault();
+      if (spent) return;
       sum += Math.abs(deltaX) + Math.abs(deltaY);
       if (sum < STEADY.wheel) return;
       ride.current?.scroll(deltaX, deltaY, !started);

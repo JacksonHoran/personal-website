@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, type CSSProperties, type MouseEvent } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent } from 'react';
 import { nightSky } from '@/content/color';
 import type { SiteContent } from '@/content/schema';
 import { fillIn, filled, isCareerStop, stopLabel } from '@/content/view';
@@ -36,6 +36,8 @@ interface Props {
 
 /** The time a card takes to leave before the next one enters. It matches the CSS. */
 const SWAP_MS = 380;
+/** How far a finger may slip off the globe button and still press it. */
+const SLIP = 24;
 /** The time the planet takes to appear. It matches the CSS. */
 const APPEAR_MS = 600;
 
@@ -97,6 +99,14 @@ export function Site({ content, onReady, onSign }: Props) {
     // The button disappears with this. A press on the keyboard goes on from the Start button, once that is back.
     toStartButton.current = !e.detail;
     ride.current?.reset();
+  };
+  // A browser drops the click when the finger slips, or when it was swiping a moment ago. It always says when the
+  // finger lifts. If the click comes as well, there is nothing left to do for it.
+  const liftOff = (e: PointerEvent) => {
+    if (e.pointerType === 'mouse') return;
+    const { left, right, top, bottom } = e.currentTarget.getBoundingClientRect();
+    const { clientX: x, clientY: y } = e;
+    if (x > left - SLIP && x < right + SLIP && y > top - SLIP && y < bottom + SLIP) ride.current?.reset();
   };
   useEffect(() => {
     if (!home || zoom !== 'whole' || !toStartButton.current) return;
@@ -238,6 +248,7 @@ export function Site({ content, onReady, onSign }: Props) {
           aria-label={ui.startOver}
           title={ui.startOver}
           onClick={startOver}
+          onPointerUp={liftOff}
           {...mark('ui.startOver')}
         >
           <svg viewBox="0 0 24 24" aria-hidden="true">
