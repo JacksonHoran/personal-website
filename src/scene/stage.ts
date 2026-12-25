@@ -34,6 +34,19 @@ interface Region {
   fresh: boolean;
 }
 
+/** Something on its way up from the ground. */
+interface Sprout {
+  object: THREE.Object3D;
+  /** Its size when it is done, and the part of that it starts with. */
+  full: THREE.Vector3;
+  from: number;
+  /** From 0 to 1. */
+  grown: number;
+}
+const GROW_SECONDS = 0.55;
+/** Goes a little past the end and comes back. */
+const settle = (t: number) => 1 + 2.4 * (t - 1) ** 3 + 1.4 * (t - 1) ** 2;
+
 /** Everything the landmarks share: the world they stand in, what moves, and what can be clicked. */
 export class Stage {
   readonly world = new THREE.Group();
@@ -49,6 +62,10 @@ export class Stage {
   private readonly chunks: Chunk[] = [];
   private readonly regions: Region[] = [];
   private readonly signs: Sign[] = [];
+  private readonly sprouts: Sprout[] = [];
+  /** The planet is on show while it is being built, so whatever is new grows out of the ground. */
+  opening = false;
+  private night = 0;
   /** True while the plane is flying its loop. */
   looping = false;
 
@@ -69,6 +86,7 @@ export class Stage {
     const sign = new Sign(w, h, field, read, draw, this.fonts);
     sign.update(this.text);
     this.signs.push(sign as unknown as Sign);
+    this.dim(sign as unknown as Sign);
     return sign.mesh;
   }
 
@@ -84,8 +102,34 @@ export class Stage {
 
   /** Signs have lamps of their own, so they stay easy to read. They only get a little softer. */
   setNight(night: number) {
-    for (const s of this.signs)
-      s.mesh.material.color.setRGB(1 - night * 0.2, 1 - night * 0.19, 1 - night * 0.12);
+    this.night = night;
+    for (const s of this.signs) this.dim(s);
+  }
+
+  private dim({ mesh }: Sign) {
+    const { night } = this;
+    mesh.material.color.setRGB(1 - night * 0.2, 1 - night * 0.19, 1 - night * 0.12);
+  }
+
+  /**
+   * Lets something new grow instead of being there all at once. What is centered on the planet itself, such as
+   * the trees, starts at a size that only just hides it under the ground.
+   */
+  grow(object: THREE.Object3D, from = 0.01) {
+    if (!this.opening || this.calm) return;
+    this.sprouts.push({ object, full: object.scale.clone(), from, grown: 0 });
+    object.scale.multiplyScalar(from);
+  }
+
+  /** Whatever is new grows a little. Without a time it is all grown up at once. */
+  growUp(dt = Infinity) {
+    for (const sprout of this.sprouts) {
+      const { object, full, from } = sprout;
+      sprout.grown = Math.min(1, sprout.grown + dt / GROW_SECONDS);
+      object.scale.copy(full).multiplyScalar(from + (1 - from) * settle(sprout.grown));
+    }
+    const left = this.sprouts.filter((s) => s.grown < 1);
+    this.sprouts.splice(0, this.sprouts.length, ...left);
   }
 
   addChunk(angle: number, horizon: number, ...objects: THREE.Object3D[]) {
@@ -150,37 +194,6 @@ export class Stage {
     return spring;
   }
 
-  /**
-   * Shows everything once, a few things at a time, so the first drawing of it is spread over many short steps.
-   * What was drawn before is out of the way by then, because the planet itself is the largest thing of all.
-   */
-  *partByPart(draw: () => void) {
-    const show = (chunks: Chunk[], visible: boolean) =>
-      chunks.forEach((c) => c.objects.forEach((o) => (o.visible = visible)));
-    show(this.chunks, false);
-    for (const r of this.regions) r.object.visible = false;
-    const rest = [...this.world.children, this.clouds].filter((o) => o.visible);
-    draw();
-    yield;
-    for (const o of rest) o.visible = false;
-    for (let i = 0; i < this.chunks.length; i += 12) {
-      const part = this.chunks.slice(i, i + 12);
-      show(part, true);
-      draw();
-      show(part, false);
-      yield;
-    }
-    for (const region of this.regions) {
-      region.object.visible = true;
-      region.fresh = false;
-      draw();
-      region.object.visible = false;
-      yield;
-    }
-    show(this.chunks, true);
-    for (const o of rest) o.visible = true;
-  }
-
   /** The place at one stretch of the road. Landmarks are positioned relative to its center. */
   spot(stretch: number) {
     return new Spot(this, stretch);
@@ -205,6 +218,7 @@ export class Spot {
     place(anchor, this.at + du, v, h);
     stage.world.add(anchor);
     stage.addChunk((this.at + du) / R, 0.45, anchor);
+    stage.grow(anchor);
     return anchor;
   }
 

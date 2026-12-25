@@ -109,6 +109,7 @@ function clouds(stage: Stage) {
     place(cloud, (i / 11) * ARC + random() * 3, -4 - random() * 6, 5.6 + random() * 2.6);
     cloud.scale.setScalar(size);
     stage.clouds.add(cloud);
+    stage.grow(cloud);
     let bounce = 0;
     stage.picks.push({ object: body, hit: () => (bounce = 1) });
     stage.ticks.push((dt) => {

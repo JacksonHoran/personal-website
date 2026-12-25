@@ -5,7 +5,8 @@ import type { SiteContent } from '@/content/schema';
 import type { Paint, Ride, Zoom } from '@/scene/ride';
 import { frameOf } from './use-planet-frame';
 
-export type RideState = 'loading' | 'ready' | 'failed';
+/** While it is growing, the planet is on show, and the landmarks on it are still being built. */
+export type RideState = 'loading' | 'growing' | 'ready' | 'failed';
 
 interface Options {
   canvas: RefObject<HTMLCanvasElement | null>;
@@ -63,12 +64,13 @@ export function useRide({ canvas, planet, content, night, onPaint, onSign, onTur
     const target = canvas.current;
     if (!target) return;
     const leaving = new AbortController();
+    let finished: Ride | null = null;
     const load = async () => {
       await afterFirstView();
       leaving.signal.throwIfAborted();
       const [{ Ride }, fonts] = await Promise.all([import('@/scene/ride'), loadFonts()]);
       leaving.signal.throwIfAborted();
-      const created = await Ride.create({
+      finished = await Ride.create({
         canvas: target,
         ...current(),
         fonts,
@@ -83,25 +85,30 @@ export function useRide({ canvas, planet, content, night, onPaint, onSign, onTur
         onHome: setHome,
         onPaint: (p) => paint(p),
         onSign: (field) => sign(field),
+        onFirstLook: (created) => {
+          // The content or the time of day may have changed since it started.
+          created.setContent(current().content);
+          created.setNight(current().night);
+          // Later would be too late. The planet would show up at the wrong size and then jump.
+          const frame = frameOf(planet.current);
+          if (frame) created.setPlanetFrame(frame);
+          ride.current = created;
+          Object.assign(window, { __ride: created });
+          setState('growing');
+        },
       });
-      // The content or the time of day may have changed while the scene was being built.
-      created.setContent(current().content);
-      created.setNight(current().night);
-      // Later would be too late. The planet would show up at the wrong size and then jump.
-      const frame = frameOf(planet.current);
-      if (frame) created.setPlanetFrame(frame);
-      ride.current = created;
-      Object.assign(window, { __ride: created });
       setState('ready');
     };
     load().catch((error: unknown) => {
       if (leaving.signal.aborted) return;
+      ride.current = null;
       console.warn('The 3D ride could not start.', error);
       setState('failed');
     });
     return () => {
       leaving.abort();
-      ride.current?.dispose();
+      // One that is still being built cleans up after itself.
+      finished?.dispose();
       ride.current = null;
     };
   }, [canvas, planet]);
