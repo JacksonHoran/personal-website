@@ -236,6 +236,40 @@ test.describe('the globe button', () => {
       expect((await info(page)).riding).toBe(true);
     });
 
+  test('works on the first press, even right after a swipe or with a finger that slips', async ({ page }) => {
+    await openWithoutPicture(page);
+    const home = page.locator('.home');
+    const first = await view(page);
+    const cdp = await page.context().newCDPSession(page);
+    const staysHome = async () => {
+      await expect(home).toBeHidden();
+      await expect.poll(() => view(page)).toEqual(first);
+      await page.waitForTimeout(800);
+      await expect(home).toBeHidden();
+    };
+    // The planet still rolls. A browser may not even report a click this soon.
+    await swipe(page);
+    await touch(cdp, 'touchStart', [32, 30]);
+    await touch(cdp, 'touchEnd');
+    await staysHome();
+
+    await swipe(page);
+    await expect(home).toBeVisible();
+    await touch(cdp, 'touchStart', [32, 30]);
+    for (let i = 1; i <= 10; i++) await touch(cdp, 'touchMove', [32 + i * 2, 30 + i * 2]);
+    await touch(cdp, 'touchEnd');
+    await staysHome();
+
+    // Whoever slides far away from it has changed their mind.
+    await swipe(page);
+    await expect(home).toBeVisible();
+    await touch(cdp, 'touchStart', [32, 30]);
+    for (let i = 1; i <= 10; i++) await touch(cdp, 'touchMove', [32 + i * 12, 30 + i * 12]);
+    await touch(cdp, 'touchEnd');
+    await page.waitForTimeout(500);
+    await expect(home).toBeVisible();
+  });
+
   test('stays away while nobody has touched anything', async ({ page }) => {
     await openWithoutPicture(page);
     // The planet sways by itself in that time.
@@ -245,6 +279,31 @@ test.describe('the globe button', () => {
       await page.waitForTimeout(250);
     }
   });
+});
+
+test('a wheel that is still gliding does not bring the globe button back', async ({ page }) => {
+  await openWithoutPicture(page);
+  const home = page.locator('.home');
+  /** A glide, the way a trackpad sends it, for about a second and a half. */
+  const glide = () =>
+    page.locator('canvas').evaluate((el) => {
+      let left = 90;
+      const timer = setInterval(() => {
+        const spin = { clientX: 640, clientY: 380, deltaY: 60, bubbles: true, cancelable: true };
+        el.dispatchEvent(new WheelEvent('wheel', spin));
+        if (!--left) clearInterval(timer);
+      }, 16);
+    });
+  await glide();
+  await expect(home).toBeVisible();
+  await home.click();
+  await expect(home).toBeHidden();
+  await page.waitForTimeout(2000);
+  await expect(home).toBeHidden();
+  await expect.poll(async () => (await info(page)).turned).toBeLessThan(0.02);
+  // A new turn of the wheel counts again.
+  await glide();
+  await expect(home).toBeVisible();
 });
 
 test('the globe leads back out, and the keyboard goes on from the start button', async ({ page }) => {
