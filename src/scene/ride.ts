@@ -6,8 +6,9 @@ import { careerStops } from '@/content/view';
 import { Globe, gripAt } from './globe';
 import { Swipe, Trail } from './hands';
 import { Heavens } from './heavens';
+import { Kit, WHITE, box, forgetShapes } from './kit';
 import { buildLand } from './land';
-import { uNight, uPixel, uTime } from './materials';
+import { INK, PAINT, uNight, uPixel, uTime } from './materials';
 import { TAU, clamp, lerp, smooth, vec } from './math';
 import { buildFarSide, buildOcean } from './beyond';
 import { isDry } from './beyond/islands';
@@ -115,10 +116,18 @@ const LIGHT_CLOSE: typeof LIGHT_ON_ROAD = {
 const SLICE_MS = 5;
 
 /** Lets the browser handle clicks and draw before the next bit of work. */
-const breathe = () =>
-  'scheduler' in window && 'yield' in window.scheduler
-    ? window.scheduler.yield()
-    : new Promise<void>((resolve) => setTimeout(resolve));
+const breathe = () => {
+  if ('scheduler' in window && 'yield' in window.scheduler) return window.scheduler.yield();
+  // A timer would do as well, but browsers make each one wait 4 ms, which adds up to almost as much as the work.
+  return new Promise<void>((resolve) => {
+    const { port1, port2 } = new MessageChannel();
+    port1.onmessage = () => {
+      port1.close();
+      resolve();
+    };
+    port2.postMessage(null);
+  });
+};
 
 /** Runs a long job a few milliseconds at a time and lets the browser do its own work in between. */
 async function inSlices(job: Generator<void>, signal: AbortSignal) {
@@ -129,6 +138,25 @@ async function inSlices(job: Generator<void>, signal: AbortSignal) {
     signal.throwIfAborted();
     start = performance.now();
   }
+}
+
+/**
+ * One of each kind of thing that is only built later: signs, and shapes drawn many at a time, with and without
+ * colors of their own. Nobody ever sees these.
+ */
+function samples() {
+  const shape = new Kit().add(box(1, 1, 1), WHITE).geometry();
+  const colored = new THREE.InstancedMesh(shape, PAINT, 1);
+  colored.setColorAt(0, new THREE.Color());
+  const plain = new THREE.InstancedMesh(shape, PAINT, 1);
+  colored.receiveShadow = plain.receiveShadow = true;
+  const sign = new THREE.MeshBasicMaterial({ map: new THREE.Texture(), transparent: true });
+  return new THREE.Group().add(
+    colored,
+    plain,
+    new THREE.InstancedMesh(shape, INK, 1),
+    new THREE.Mesh(shape, sign),
+  );
 }
 
 /** The ride: camera, autopilot, sky and input. It knows nothing about the page around it. */
@@ -227,10 +255,14 @@ export class Ride {
       await inSlices(ride.build(), signal);
       await renderer.compileAsync(scene, camera);
       signal.throwIfAborted();
+      // Nobody sees these pictures, so one pixel of each is enough.
+      renderer.setScissor(0, 0, 1, 1);
+      renderer.setScissorTest(true);
       await inSlices(
         stage.partByPart(() => renderer.render(scene, camera)),
         signal,
       );
+      renderer.setScissorTest(false);
       ride.listen();
       ride.resume();
       return ride;
@@ -273,7 +305,13 @@ export class Ride {
     this.rider.object.traverse((o) => {
       if (o instanceof THREE.Mesh) stage.picks.push({ object: o, hit: () => this.rider.jump() });
     });
+    // The graphics card prepares for each kind of material by itself, while the rest of this goes on.
+    this.renderer.compile(scene, this.camera);
+    yield;
     yield* buildLand(stage);
+    this.renderer.compile(scene, this.camera);
+    this.renderer.compile(samples(), this.camera, scene);
+    yield;
     yield* buildPlaces(stage);
     yield* buildPlants(stage);
     yield* buildOcean(stage);
@@ -835,7 +873,10 @@ export class Ride {
     // Frames with building work in them say nothing about how fast this device draws.
     if (this.started && !this.building) this.quality.frame(ms);
     // One piece in every frame, and only from space. The ride never slows down for it.
-    if (this.building && (this.settling -= ms) < 0 && this.farSide!.next().done) this.farSide = null;
+    if (this.building && (this.settling -= ms) < 0 && this.farSide!.next().done) {
+      this.farSide = null;
+      forgetShapes();
+    }
     this.step(Math.min(0.05, ms / 1000), now / 1000);
   };
 

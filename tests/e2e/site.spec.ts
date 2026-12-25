@@ -28,6 +28,30 @@ test('the flat planet waits behind the picture, so it can never cover the real o
   expect(order.slice(0, 3)).toEqual(['CANVAS', 'ocean', 'sky']);
 });
 
+test('the scene is fetched along with the page, and only once', async ({ page }) => {
+  // Held back long enough to show that the scene does not wait for the scripts that will use it.
+  const [first] = (await (await page.request.get('/')).text()).match(/\/_next\/static\/chunks\/[^"]+\.js/)!;
+  let released = false;
+  await page.route(`**${first}`, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    released = true;
+    await route.continue();
+  });
+  const scripts: { url: string; early: boolean; size: Promise<number> }[] = [];
+  page.on('response', (response) => {
+    if (!response.url().includes('/_next/static/chunks/')) return;
+    const size = response.body().then((body) => body.length);
+    scripts.push({ url: response.url(), early: !released, size });
+  });
+  await openRide(page);
+  const sizes = await Promise.all(scripts.map((s) => s.size));
+  // The scene is by far the largest file.
+  const scene = scripts[sizes.indexOf(Math.max(...sizes))]!;
+  expect(scene.early).toBe(true);
+  expect(scripts.filter((s) => s.url === scene.url)).toHaveLength(1);
+  expect(await (await page.request.get('/resume')).text()).not.toContain(new URL(scene.url).pathname);
+});
+
 test('the planet has its own place from the first moment it shows', async ({ page }) => {
   await page.addInitScript(() => {
     const seen = window as unknown as { __ride?: { planetFrame: unknown }; __first?: unknown };

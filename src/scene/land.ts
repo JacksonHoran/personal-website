@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { toon } from './materials';
-import { TAU, clamp, lerp, smooth } from './math';
-import { ARC, FAR, FAR_LEVEL, GAP, N, R, RIVER, SHIFT, WATER_LEVEL, direction, wrapU } from './planet';
+import { TAU, clamp, lerp, smooth, vec } from './math';
+import { ARC, FAR, FAR_LEVEL, GAP, N, R, RIVER, SHIFT, WATER_LEVEL, WEST, direction, wrapU } from './planet';
 import type { Stage } from './stage';
 
 /** The planet itself. Shorelines, hills, fields and water change with each stretch of the ride. */
@@ -44,29 +44,65 @@ const LEVELS = Object.values(FAR).map(({ u, v, size }) => ({
   size,
 }));
 
-/** The height of the ground, and how far past the waterline it is. Negative is dry land. */
-export function ground(a: number, t: number): [height: number, shore: number] {
-  const u = wrapU(a * R);
+/**
+ * What the ground needs to know about one line across the road, and about one line along it. The planet is a
+ * grid of such lines, so every spot of it is only a little more work.
+ */
+const lineAcross = (a: number) => ({
+  sin: Math.sin(a) * WEST,
+  cos: Math.cos(a),
+  shore: blended(LAND.shore, a),
+  bays: 0.4 * Math.sin(a * 17),
+  coves: 0.22 * Math.sin(a * 41 + 1.3),
+  fromRiver: 1.35 - Math.abs(wrapU(a * R) - RIVER),
+  hill: blended(LAND.hill, a),
+});
+const lineAlong = (t: number) => {
   const v = t * R;
-  const d = direction(a, t).multiplyScalar(R);
-  let shore = v - blended(LAND.shore, a) - 0.4 * Math.sin(a * 17) - 0.22 * Math.sin(a * 41 + 1.3);
-  shore = Math.max(shore, 1.35 - Math.abs(u - RIVER) - 0.15 * Math.sin(v * 0.9) - smooth(7, 10, -v) * 4);
+  return {
+    v,
+    sin: Math.sin(t),
+    cos: Math.cos(t),
+    bends: 0.15 * Math.sin(v * 0.9),
+    source: smooth(7, 10, -v) * 4,
+    // The road and the ground beside it stay flat. Hills rise behind the landmarks.
+    rise: v < 0 ? smooth(4.5, 10, -v) : smooth(2.6, 7, v) * 0.5,
+    gentle: smooth(13, 17, -v),
+  };
+};
+type Across = ReturnType<typeof lineAcross>;
+type Along = ReturnType<typeof lineAlong>;
+
+/** How far past the waterline a spot is. Negative is dry land. */
+const shoreAt = (across: Across, { v, bends, source }: Along) =>
+  Math.max(v - across.shore - across.bays - across.coves, across.fromRiver - bends - source);
+
+function heightAt(across: Across, along: Along, shore: number) {
+  const x = along.cos * across.sin * R;
+  const y = along.cos * across.cos * R;
+  const z = along.sin * R;
   const bumps =
-    0.5 * Math.sin(0.42 * d.x + 1.3) * Math.cos(0.37 * d.y - 0.4) +
-    0.4 * Math.sin(0.5 * d.z + 0.23 * d.x + 1) +
-    0.2 * Math.sin(0.8 * d.y + 0.6 * d.z + 2);
-  // The road and the ground beside it stay flat. Hills rise behind the landmarks.
-  const rise = v < 0 ? smooth(4.5, 10, -v) : smooth(2.6, 7, v) * 0.5;
-  let height = (bumps * 0.7 + 0.65) * rise * blended(LAND.hill, a) * 1.1;
+    0.5 * Math.sin(0.42 * x + 1.3) * Math.cos(0.37 * y - 0.4) +
+    0.4 * Math.sin(0.5 * z + 0.23 * x + 1) +
+    0.2 * Math.sin(0.8 * y + 0.6 * z + 2);
+  let height = (bumps * 0.7 + 0.65) * along.rise * across.hill * 1.1;
   // Far behind the road the land is gentle, and level where something stands.
-  if (v < -13) {
-    height = lerp(height, bumps * 0.45 + 0.55, smooth(13, 17, -v));
+  if (along.v < -13) {
+    height = lerp(height, bumps * 0.45 + 0.55, along.gentle);
     for (const { center, size } of LEVELS) {
-      const far = d.distanceTo(center);
+      const far = Math.sqrt((x - center.x) ** 2 + (y - center.y) ** 2 + (z - center.z) ** 2);
       if (far < size + 2.5) height = lerp(height, FAR_LEVEL, smooth(size + 2.5, size, far));
     }
   }
-  return [lerp(-0.95, height, smooth(0.9, -0.5, shore)), shore];
+  return lerp(-0.95, height, smooth(0.9, -0.5, shore));
+}
+
+/** The height of the ground, and how far past the waterline it is. Negative is dry land. */
+export function ground(a: number, t: number): [height: number, shore: number] {
+  const across = lineAcross(a);
+  const along = lineAlong(t);
+  const shore = shoreAt(across, along);
+  return [heightAt(across, along, shore), shore];
 }
 
 const float = (values: ArrayLike<number>, size: number) =>
@@ -121,26 +157,34 @@ export function* buildLand(stage: Stage) {
   const road = new Float32Array(count * 2);
   const shore = new Float32Array(count);
 
-  const surface = (a: number, t: number) => direction(a, t).multiplyScalar(R + ground(a, t)[0]);
   const step = 0.006;
+  const columns = Array.from({ length: COLUMNS + 1 }, (_, i) => {
+    const a = (i / COLUMNS) * TAU;
+    return { a, here: lineAcross(a), before: lineAcross(a - step), after: lineAcross(a + step) };
+  });
+  const surface = (across: Across, along: Along, to: THREE.Vector3) =>
+    to
+      .set(along.cos * across.sin, along.cos * across.cos, along.sin)
+      .multiplyScalar(R + heightAt(across, along, shoreAt(across, along)));
+  const [p, up, side, back] = [vec(), vec(), vec(), vec()];
   let n = 0;
   for (let j = 0; j <= ROWS; j++) {
     const t = latitude(j);
     const inner = clamp(t, -1.54, 1.54);
-    for (let i = 0; i <= COLUMNS; i++, n++) {
-      const a = (i / COLUMNS) * TAU;
-      const [height, edge] = ground(a, t);
-      const out = direction(a, t);
-      const p = out.clone().multiplyScalar(R + height);
-      const across = surface(a + step, inner).sub(surface(a - step, inner));
-      const up = across.cross(surface(a, inner + step).sub(surface(a, inner - step))).normalize();
+    const row = lineAlong(t);
+    const [near, middle, far] = [inner - step, inner, inner + step].map(lineAlong) as [Along, Along, Along];
+    for (const { a, here, before, after } of columns) {
+      surface(here, row, p).toArray(position, n * 3);
+      surface(after, middle, up).sub(surface(before, middle, back));
+      up.cross(surface(here, far, side).sub(surface(here, near, back))).normalize();
       if (up.dot(p) < 0) up.negate();
-      p.toArray(position, n * 3);
       up.toArray(normal, n * 3);
-      out.toArray(waterNormal, n * 3);
-      out.multiplyScalar(R + WATER_LEVEL).toArray(waterPosition, n * 3);
-      road.set([a, t * R], n * 2);
-      shore[n] = edge;
+      p.set(row.cos * here.sin, row.cos * here.cos, row.sin).toArray(waterNormal, n * 3);
+      p.multiplyScalar(R + WATER_LEVEL).toArray(waterPosition, n * 3);
+      road[n * 2] = a;
+      road[n * 2 + 1] = row.v;
+      shore[n] = shoreAt(here, row);
+      n++;
     }
     if (j % 4 === 0) yield;
   }
