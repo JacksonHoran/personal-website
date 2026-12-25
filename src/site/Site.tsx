@@ -243,19 +243,22 @@ export function Site({ content, onReady, onSign }: Props) {
       </section>
 
       <header className="site-header">
-        <button
-          className={`home ${home ? 'out' : ''}`}
-          aria-label={ui.startOver}
-          title={ui.startOver}
-          onClick={startOver}
-          onPointerUp={liftOff}
-          {...mark('ui.startOver')}
-        >
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <circle cx="12" cy="12" r="8.8" />
-            <path d="M3.2 12h17.6M12 3.2c-5 5-5 12.6 0 17.6M12 3.2c5 5 5 12.6 0 17.6" />
-          </svg>
-        </button>
+        {/* It is taken out of the page, not faded out. An iPhone went on showing the button after a fade. */}
+        {!home && (
+          <button
+            className="home"
+            aria-label={ui.startOver}
+            title={ui.startOver}
+            onClick={startOver}
+            onPointerUp={liftOff}
+            {...mark('ui.startOver')}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="8.8" />
+              <path d="M3.2 12h17.6M12 3.2c-5 5-5 12.6 0 17.6M12 3.2c5 5 5 12.6 0 17.6" />
+            </svg>
+          </button>
+        )}
         {links}
       </header>
 

@@ -189,9 +189,7 @@ export class Ride {
   /** The landmark that moves to the middle while the camera comes closer. */
   private zoomSight: THREE.Object3D | null = null;
   private announcedZoom: Zoom = 'whole';
-  /** Nobody has changed the view that the page opens with. */
-  private home = true;
-  /** Everything is still on its way back to that view. */
+  /** Everything is still on its way back to the view that the page opens with. */
   private homing = false;
   /** How far the camera is from what it looks at. */
   private away = 1;
@@ -330,14 +328,12 @@ export class Ride {
     this.started = false;
     this.stop = -1;
     this.events.onStop(null);
-    this.homing = true;
     this.setHome(true);
   }
 
+  /** Says it every time, so the page can never go on believing something else. */
   private setHome(home: boolean) {
-    if (!home) this.homing = false;
-    if (home === this.home) return;
-    this.home = home;
+    this.homing = home;
     this.events.onHome(home);
   }
 

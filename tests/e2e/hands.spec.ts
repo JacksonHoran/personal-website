@@ -224,6 +224,9 @@ test.describe('the whole planet', () => {
 
   test('nothing covers it, whatever the shape of the window', async ({ page }) => {
     await openWithoutPicture(page);
+    // The globe button only comes up once something has changed, and it must not cover the planet either.
+    await page.evaluate(() => (window.__ride as unknown as { setHome(home: boolean): void }).setHome(false));
+    await expect(page.locator('.home')).toBeVisible();
     for (const [width, height] of [
       [390, 844],
       [375, 600],
