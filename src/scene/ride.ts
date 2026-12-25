@@ -5,7 +5,7 @@ import { STOP_IDS } from '@/content/stops';
 import { careerStops } from '@/content/view';
 import { Globe, gripAt } from './globe';
 import { Swipe, Trail } from './hands';
-import { Heavens } from './heavens';
+import { Heavens, SKY } from './heavens';
 import { buildLand } from './land';
 import { uNight, uPixel, uTime } from './materials';
 import { TAU, clamp, lerp, smooth, vec } from './math';
@@ -80,6 +80,8 @@ const FIRST_SPIN = -0.4;
 const MOST_OWED = 12;
 const FIELD_OF_VIEW = 30;
 const HALF_VIEW = Math.tan((FIELD_OF_VIEW * Math.PI) / 360);
+/** The whole planet never gets smaller than this many pixels, however little room the page leaves for it. */
+const SMALLEST = 40;
 /** Three.js divides light by pi. The scene was lit before it did. */
 const LIGHT = Math.PI;
 
@@ -135,7 +137,7 @@ async function inSlices(job: Generator<void>, signal: AbortSignal) {
 export class Ride {
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
-  private readonly camera = new THREE.PerspectiveCamera(FIELD_OF_VIEW, 1, 3, 400);
+  private readonly camera = new THREE.PerspectiveCamera(FIELD_OF_VIEW, 1, 3, SKY + 100);
   /** By night this is the moon. */
   private readonly sunlight = new THREE.DirectionalLight();
   private readonly skylight = new THREE.HemisphereLight();
@@ -304,7 +306,7 @@ export class Ride {
   start() {
     this.setView(0);
     this.started = true;
-    if (!this.calm) this.setAuto(true);
+    if (!this.calm) this.setOff();
   }
 
   showPlanet() {
@@ -379,9 +381,12 @@ export class Ride {
   go(stop: number) {
     if (this.started) this.setView(0);
     else this.start();
-    this.position = this.along * GAP;
+    const { along } = this;
+    const spot = SPOTS[stop]!;
+    // Past the last stop, the first ones are just ahead. He need not go all the way back for them.
+    const ahead = along > LAST && along - spot > N / 2;
+    this.goal = this.position + (spot - along + (ahead ? N : 0)) * GAP;
     this.owed = 0;
-    this.goal = SPOTS[stop]! * GAP;
     this.hurry = 0;
     if (this.calm) this.position = this.goal;
     if (SPOTS[stop] === LAST) this.setAuto(false);
@@ -390,7 +395,8 @@ export class Ride {
   /** Rides to the next or the previous career stop. */
   goBy(direction: 1 | -1) {
     if (!this.started || this.distanceGoal) return;
-    const from = this.goal === null ? this.along : this.goal / GAP;
+    // The goal may be some laps away. All the spots are whole or half stretches.
+    const from = this.goal === null ? this.along : lap(Math.round((this.goal / GAP) * 2) / 2);
     const stops = direction > 0 ? this.career : [...this.career].reverse();
     const to = stops.find((s) => (SPOTS[s]! - from) * direction > 0.1);
     if (to !== undefined) this.go(to);
@@ -422,8 +428,15 @@ export class Ride {
   toggleAuto() {
     if (this.auto) return this.setAuto(false);
     this.goal = null;
-    if (Math.abs(this.along - LAST) < 0.2) this.position += 0.02;
-    this.leaving = true;
+    this.setOff();
+  }
+
+  /** Hands over to the autopilot. From the last stop he goes on to the first one. */
+  private setOff() {
+    if (Math.abs(this.along - LAST) < 0.2) {
+      this.position += 0.02;
+      this.leaving = true;
+    }
     this.setAuto(true);
   }
 
@@ -533,7 +546,12 @@ export class Ride {
   /** Puts everything where it belongs. t is the time on the clock, which drives everything that sways. */
   private pose(dt: number, t: number) {
     uTime.value = this.calm ? 0 : t;
+    const before = this.position;
     this.move(dt);
+    // The ground stays where a finger holds it, even while he rides on. Before he has set off nobody sees him
+    // ride, so the way back to the first stop must not turn it either.
+    if (this.distanceGoal && !this.homing && (this.hand || !this.started))
+      this.spin -= (WEST * (this.position - before)) / R;
     if (this.slid !== null) this.ahead = this.slid - this.progress;
     else this.ahead *= Math.abs(this.ahead) < 0.0005 ? 0 : Math.exp(-dt * SLIDE.ease);
     this.lightUp(dt);
@@ -612,7 +630,7 @@ export class Ride {
 
   /** Where he is, in stretches from 0 up to N. */
   private get along() {
-    return (((this.position / GAP) % N) + N) % N;
+    return lap(this.position / GAP);
   }
 
   private get nearestStop() {
@@ -670,7 +688,8 @@ export class Ride {
       if (!this.leaving && fromEnd < 0.12) this.setAuto(false);
       if (this.leaving && fromEnd > 0.6) this.leaving = false;
     } else {
-      this.velocity *= Math.exp(-dt * FRICTION);
+      // For visitors who asked for less motion, nothing rolls on.
+      this.velocity *= this.calm ? 0 : Math.exp(-dt * FRICTION);
     }
     this.position += this.velocity * dt;
   }
@@ -752,14 +771,19 @@ export class Ride {
     return this.planetFrame ?? { x: 0, y: 0, width: this.width, height: this.height };
   }
 
+  /** How many pixels wide the whole planet is. */
+  private get room() {
+    const { width, height } = this.frameOnPage;
+    return Math.max(SMALLEST, Math.min(width, height) * 0.98);
+  }
+
   /** How far the camera is from the center when it shows the whole planet. */
   private get farthest() {
-    const { width, height } = this.frameOnPage;
-    return ((R + 7.4) / HALF_VIEW) * (this.height / Math.max(1, Math.min(width, height) * 0.98));
+    return ((R + 7.4) / HALF_VIEW) * (this.height / this.room);
   }
 
   private aimCamera(dt: number) {
-    const { camera, width, height, tall, sunlight, skylight, closeness } = this;
+    const { camera, width, height, tall, sunlight, skylight, closeness, room } = this;
     this.lean = lerp(this.lean, this.leanGoal, 1 - Math.exp(-dt * 2.5));
     const aspect = width / height;
     const k = smooth(0, 1, this.distance);
@@ -771,7 +795,6 @@ export class Ride {
     const shiftY = lerp(0, (height / 2 - (frame.y + frame.height / 2)) * (1 - closeness), k);
     if (shiftX || shiftY) camera.setViewOffset(width, height, shiftX, shiftY, width, height);
     else if (camera.view?.enabled) camera.clearViewOffset();
-    const room = Math.max(1, Math.min(frame.width, frame.height) * 0.98);
     // It comes down over the side that faces the viewer, and leans back until the landmarks stand up.
     const above = CLOSEST * ((this.farthest - R) / CLOSEST) ** (1 - this.zoom);
     const tilt = TILT * closeness;
@@ -859,12 +882,13 @@ export class Ride {
     if (!this.calm) this.leanGoal = this.point(x, 0).x;
   }
 
-  /** A hand on the scene stops whatever still rolls from the last push. */
+  /** A hand on the scene stops whatever still rolls from the last push. Returns whether that was the planet. */
   press() {
+    const rolled = this.globe.turning;
     this.globe.stop();
     this.zoomSpot = this.zoomSight = null;
-    if (this.auto || this.goal !== null) return;
-    this.owed = this.velocity = 0;
+    if (!this.auto && this.goal === null) this.owed = this.velocity = 0;
+    return rolled;
   }
 
   /** The hand starts to move the scene. Positions are in the window, times are those of the events. */
@@ -976,6 +1000,9 @@ export class Ride {
     return raycaster.ray;
   }
 }
+
+/** The same spot of the road, counted in stretches from 0 up to N. */
+const lap = (stretches: number) => ((stretches % N) + N) % N;
 
 // Scratch objects, reused every frame.
 const tint = new THREE.Color();

@@ -6,7 +6,8 @@ import { TAU, clamp, lerp, seeded, smooth, vec } from './math';
 const STARS = 900;
 /** Stars fill a round patch of sky this wide, which is more than the widest window shows. */
 const PATCH = Math.PI / 3;
-const STAR_DISTANCE = 330;
+/** How far away the stars are. In a small window the camera is far from the planet, and they are behind it still. */
+export const SKY = 6000;
 /** How far the sun and the moon travel to leave the picture, in half heights of the window. */
 const TRAVEL = 1.9;
 
@@ -99,7 +100,7 @@ function stars() {
     const z = lerp(1, Math.cos(PATCH), random());
     const a = random() * TAU;
     const r = Math.sqrt(1 - z * z);
-    position.push(Math.cos(a) * r * STAR_DISTANCE, Math.sin(a) * r * STAR_DISTANCE, -z * STAR_DISTANCE);
+    position.push(Math.cos(a) * r * SKY, Math.sin(a) * r * SKY, -z * SKY);
     look.push(1.5 + random() ** 4 * 3.2, random() * TAU);
   }
   const g = new THREE.BufferGeometry();

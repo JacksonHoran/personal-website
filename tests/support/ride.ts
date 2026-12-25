@@ -37,6 +37,13 @@ export async function startRide(page: Page) {
 
 export const info = (page: Page) => page.evaluate(() => window.__ride!.info);
 
+/** How far the ground has turned under the camera, whether he rides or the planet spins by itself. */
+export const ground = (page: Page) =>
+  page.evaluate(
+    () =>
+      (window.__ride as unknown as { stage: { world: { rotation: { z: number } } } }).stage.world.rotation.z,
+  );
+
 /** Stands him at one point of the road and lets the page catch up. */
 export async function standAt(page: Page, stretch: number) {
   await page.evaluate((at) => {
@@ -58,3 +65,14 @@ export type Spot = readonly [x: number, y: number];
 /** Real touches, which take the same way through the browser as a finger. */
 export const touch = (cdp: CDPSession, type: 'touchStart' | 'touchMove' | 'touchEnd', ...spots: Spot[]) =>
   cdp.send('Input.dispatchTouchEvent', { type, touchPoints: spots.map(([x, y], id) => ({ x, y, id })) });
+
+/** Every finger keeps its number, also when another one has left. An end names the fingers that leave. */
+export const fingers = (
+  cdp: CDPSession,
+  type: 'touchStart' | 'touchMove' | 'touchEnd',
+  on: Record<number, Spot>,
+) =>
+  cdp.send('Input.dispatchTouchEvent', {
+    type,
+    touchPoints: Object.entries(on).map(([id, [x, y]]) => ({ x, y, id: +id })),
+  });

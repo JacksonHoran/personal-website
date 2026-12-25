@@ -27,6 +27,8 @@ export function useHands(root: RefObject<HTMLElement | null>, ride: RefObject<Ri
     const { signal } = leaving;
     let hand: { id: number; x: number; y: number; card: Element | null; moving: boolean } | null = null;
     let swiped = false;
+    /** The finger came down to stop the planet, so it is not a tap as well. */
+    let stopping = false;
     /** Every finger on the glass, and what two of them looked like when they last moved. */
     const fingers = new Map<number, { x: number; y: number }>();
     let pair: ReturnType<typeof between> | null = null;
@@ -49,8 +51,13 @@ export function useHands(root: RefObject<HTMLElement | null>, ride: RefObject<Ri
       if (left) hand = { id: left[0], ...left[1], card: null, moving: false };
     };
     const lift = (e: PointerEvent) => {
-      if (fingers.delete(e.pointerId) && pair && fingers.size < 2) endPinch(e.timeStamp);
+      if (!fingers.delete(e.pointerId)) return;
+      if (fingers.size < 2 || !ride.current?.onPlanet) return endPinch(e.timeStamp);
+      // Of three fingers two are left, and they need not be the ones that held the planet until now.
+      startPinch(e.timeStamp);
     };
+    /** On a page that was made larger, one finger moves the page. Only the scene itself still follows it. */
+    const enlarged = () => (window.visualViewport?.scale ?? 1) > 1.01;
 
     const onDown = (e: PointerEvent) => {
       spent = true;
@@ -63,18 +70,17 @@ export function useHands(root: RefObject<HTMLElement | null>, ride: RefObject<Ri
       }
       // On the road, fingers that join the first one are for enlarging the words, or are there by accident.
       if (!e.isPrimary) return;
-      pair = null;
-      if (hand?.moving) ride.current?.letGo(e.timeStamp);
-      hand = null;
+      if (pair || hand?.moving) ride.current?.letGo(e.timeStamp);
+      pair = hand = null;
       swiped = false;
       const target = e.target as Element;
       // The timeline reads its own slides (see use-slider.ts), and the globe in the corner is only ever pressed.
       if (e.button !== 0 || target.closest('dialog, .track, .home')) return;
       // With a mouse, people select words on the card.
       const mouse = e.pointerType === 'mouse';
-      if (mouse && target !== canvas) return;
+      if ((mouse || enlarged()) && target !== canvas) return;
       hand = { id: e.pointerId, x: e.clientX, y: e.clientY, card: target.closest('.card'), moving: false };
-      ride.current?.press();
+      stopping = ride.current?.press() ?? false;
     };
     const onMove = (e: PointerEvent) => {
       const { clientX: x, clientY: y, timeStamp } = e;
@@ -113,7 +119,7 @@ export function useHands(root: RefObject<HTMLElement | null>, ride: RefObject<Ri
       fingers.delete(e.pointerId);
       if (hand?.id !== e.pointerId) return;
       if (hand.moving) ride.current?.letGo(e.timeStamp);
-      else if (e.target === canvas && !swiped) ride.current?.tap(e.clientX, e.clientY);
+      else if (e.target === canvas && !swiped && !stopping) ride.current?.tap(e.clientX, e.clientY);
       hand = null;
     };
     const onCancel = (e: PointerEvent) => {
@@ -172,6 +178,11 @@ export function useHands(root: RefObject<HTMLElement | null>, ride: RefObject<Ri
     let gesture: { scale: number; rotation: number } | null = null;
     const onGesture = (event: Event) => {
       const e = event as GestureEvent;
+      // The ride may have started in the middle of a pinch. Nobody holds the planet from then on.
+      if (gesture && !ride.current?.onPlanet) {
+        gesture = null;
+        ride.current?.letGo(e.timeStamp);
+      }
       // Fingers on glass send these as well, and those are followed above.
       if (fingers.size || !ride.current?.onPlanet || (e.target as Element).closest('dialog')) return;
       e.preventDefault();
@@ -204,6 +215,10 @@ export function useHands(root: RefObject<HTMLElement | null>, ride: RefObject<Ri
     const card = el.querySelector<HTMLElement>('.card');
     const watching = new ResizeObserver(() => card?.toggleAttribute('data-tall', isTall(card)));
     if (card) watching.observe(card);
+    // The styles let go of single fingers as well, as long as the page is enlarged.
+    const measure = () => el.toggleAttribute('data-enlarged', enlarged());
+    window.visualViewport?.addEventListener('resize', measure, { signal });
+    measure();
     return () => {
       leaving.abort();
       watching.disconnect();

@@ -378,6 +378,12 @@
 .card[data-tall] {
   touch-action: pan-y pinch-zoom;
 }
+/* Whoever made the page larger moves it with one finger, also from inside the card (see use-hands.ts). */
+.ride[data-enlarged],
+.ride[data-enlarged] .card {
+  overscroll-behavior: auto;
+  touch-action: auto;
+}
 .card h2 {
   font-size: 27px;
 }
