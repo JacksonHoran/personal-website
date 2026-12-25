@@ -78,29 +78,28 @@
   color: var(--ink);
   text-align: center;
   pointer-events: none;
+  transition: opacity 0.5s;
+}
+/* It leaves slowly and is back at once, because the keyboard focus may go to a button in it. */
+.intro.off {
+  opacity: 0;
+  visibility: hidden;
   transition:
     opacity 0.5s,
     visibility 0.5s;
 }
-.intro.off {
-  opacity: 0;
-  visibility: hidden;
-}
 .words {
   padding: 0 16px;
-  transition:
-    opacity 0.3s,
-    visibility 0.3s;
+  transition: opacity 0.3s;
 }
-/* Close by, the planet needs the whole window. A button at the top leads back out (.way-out). */
+/* Close by, the planet needs the whole window. It gets it back the same way. */
 .zoomed .words,
 .zoomed .intro .actions {
   opacity: 0;
   visibility: hidden;
-}
-/* On the way back the buttons are there at once, because the keyboard focus may go to them. */
-.ride:not(.zoomed) .intro .actions {
-  transition: opacity 0.3s;
+  transition:
+    opacity 0.3s,
+    visibility 0.3s;
 }
 .words h1 {
   --one-line: calc(168vw / var(--letters));
@@ -162,9 +161,11 @@
 .zoom button + button {
   border-top: 1px solid var(--line);
 }
-.zoom button:hover {
-  background: var(--text);
-  color: var(--paper);
+@media (hover: hover) {
+  .zoom button:hover {
+    background: var(--text);
+    color: var(--paper);
+  }
 }
 .zoom button[aria-disabled='true'] {
   background: var(--button);
@@ -184,9 +185,7 @@
 .intro .actions {
   justify-content: center;
   margin-top: 10px;
-  transition:
-    opacity 0.3s,
-    visibility 0.3s;
+  transition: opacity 0.3s;
 }
 .intro .actions > * {
   min-height: 50px;
@@ -302,7 +301,7 @@
 /* Without JavaScript nothing can start, so only the résumé link is offered. */
 @media (scripting: none) {
   .start,
-  .way-out,
+  .home,
   .zoom {
     display: none;
   }
@@ -323,7 +322,8 @@
 .site-header > * {
   pointer-events: auto;
 }
-.way-out {
+/* Leads back to the view that the page opens with. There it has nothing to do. */
+.home {
   width: 44px;
   margin-right: auto;
   padding: 0;
@@ -332,7 +332,7 @@
     visibility 0.3s,
     background 0.15s;
 }
-.way-out svg {
+.home svg {
   width: 24px;
   fill: none;
   stroke: currentcolor;
@@ -343,7 +343,7 @@
   top: 72px;
   bottom: auto;
 }
-.ride:not(.zoomed) .way-out,
+.home.out,
 .from-space .controls {
   opacity: 0;
   visibility: hidden;
@@ -440,8 +440,10 @@
 .card .actions .btn:not(.go, .dark) {
   background: var(--mist);
 }
-.card .actions .btn:not(.go, .dark):hover {
-  background: var(--text);
+@media (hover: hover) {
+  .card .actions .btn:not(.go, .dark):hover {
+    background: var(--text);
+  }
 }
 
 .bar {
@@ -456,8 +458,10 @@
 .bar .map {
   background: var(--mist);
 }
-.bar .map:hover {
-  background: var(--text);
+@media (hover: hover) {
+  .bar .map:hover {
+    background: var(--text);
+  }
 }
 .bar .short {
   display: none;
@@ -570,8 +574,10 @@
   color: light-dark(#b02a20, #ff8d7e);
   font-weight: 700;
 }
-.track button:hover span {
-  text-decoration: underline;
+@media (hover: hover) {
+  .track button:hover span {
+    text-decoration: underline;
+  }
 }
 
 .resume-panel {

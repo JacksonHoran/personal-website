@@ -252,7 +252,9 @@ test.describe('the whole planet', () => {
         const radius = Math.hypot(at(27, 0)[0] - x, at(27, 0)[1] - y);
         const inside = x - radius >= -1 && x + radius <= innerWidth + 1 && y + radius <= innerHeight + 1;
         const parts = [
-          ...document.querySelectorAll('.words h1, .words p, .intro .actions > *, .site-header > .btn'),
+          ...document.querySelectorAll(
+            '.words h1, .words p, .intro .actions > *, .site-header > .btn, .home',
+          ),
         ];
         const over = parts.filter((el) => {
           const box = el.getBoundingClientRect();

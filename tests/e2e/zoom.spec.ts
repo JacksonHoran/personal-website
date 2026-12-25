@@ -25,17 +25,17 @@ const under = (page: Page, [x, y]: Spot) =>
     [x, y],
   );
 const apart = (a: number[], b: number[]) => Math.hypot(...a.map((v, i) => v - b[i]!));
+/** Two fingers with a spot in the middle between them. */
+const around = ([x, y]: Spot, distance: number, angle = 0.4): [Spot, Spot] => {
+  const [dx, dy] = [(Math.cos(angle) * distance) / 2, (Math.sin(angle) * distance) / 2];
+  return [
+    [x - dx, y - dy],
+    [x + dx, y + dy],
+  ];
+};
 
 test.describe('with two fingers', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
-
-  const around = ([x, y]: Spot, distance: number, angle = 0.4): [Spot, Spot] => {
-    const [dx, dy] = [(Math.cos(angle) * distance) / 2, (Math.sin(angle) * distance) / 2];
-    return [
-      [x - dx, y - dy],
-      [x + dx, y + dy],
-    ];
-  };
 
   test('the planet grows around the spot between them, and shrinks again', async ({ page }) => {
     await openWithoutPicture(page);
@@ -81,7 +81,7 @@ test.describe('with two fingers', () => {
   }) => {
     await openWithoutPicture(page);
     const wide = page.locator('.intro h1, .intro .actions .start, .intro .actions .btn');
-    const near = page.locator('.way-out, .zoom');
+    const near = page.locator('.home, .zoom');
     const opacities = (parts: typeof wide) =>
       parts.evaluateAll((all) => all.map((el) => (el.checkVisibility({ opacityProperty: true }) ? 1 : 0)));
     await expect.poll(() => opacities(wide)).toEqual([1, 1, 1]);
@@ -110,7 +110,7 @@ test.describe('with two fingers', () => {
     }
 
     // One tap too many must not reach whatever lies under the button.
-    const out = (await page.locator('.way-out').boundingBox())!;
+    const out = (await page.locator('.home').boundingBox())!;
     for (let i = 0; i < 3; i++) await page.touchscreen.tap(out.x + out.width / 2, out.y + out.height / 2);
     await expect.poll(() => opacities(wide)).toEqual([1, 1, 1]);
     await expect.poll(() => opacities(near)).toEqual([0, 0]);
@@ -149,12 +149,110 @@ test('the buttons go from one end to the other, with the keyboard too', async ({
   await expect.poll(() => zoomOf(page)).toBe(0);
 });
 
+/** What the page looks like, as far as a visitor can change it. */
+const view = async (page: Page) => {
+  const { along, turned, zoom, riding, facing } = await info(page);
+  const spin = await page.evaluate(() => (window.__ride as unknown as { spin: number }).spin);
+  const lap = 2 * Math.PI;
+  return {
+    classes: await ride(page).getAttribute('class'),
+    start: await page.locator('button.start').innerText(),
+    stop: await page.locator('canvas').getAttribute('data-stop'),
+    along: Math.round(along * 20) / 20,
+    upright: turned < 0.02,
+    // It turns slowly by itself from where it starts.
+    spun: Math.abs(((((spin + 0.4 + lap / 2) % lap) + lap) % lap) - lap / 2) < 0.3,
+    zoom,
+    riding,
+    facing,
+  };
+};
+
+test.describe('the globe button', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  const swipe = async (page: Page) => {
+    const [x, y] = await middle(page);
+    const cdp = await page.context().newCDPSession(page);
+    await touch(cdp, 'touchStart', [x - 60, y + 60]);
+    for (let i = 1; i <= 12; i++) await touch(cdp, 'touchMove', [x - 60 + i * 10, y + 60 - i * 9]);
+    await touch(cdp, 'touchEnd');
+  };
+  const pinch = async (page: Page) => {
+    const spot = await middle(page);
+    const cdp = await page.context().newCDPSession(page);
+    await touch(cdp, 'touchStart', around(spot, 60)[0]);
+    await touch(cdp, 'touchStart', ...around(spot, 60));
+    for (let d = 70; d <= 190; d += 10) await touch(cdp, 'touchMove', ...around(spot, d));
+    await touch(cdp, 'touchEnd');
+  };
+  const rideFar = async (page: Page) => {
+    await page.locator('button.start').tap();
+    await atStop(page, 'boston');
+    await page.locator('.track button').nth(5).tap();
+    await expect.poll(async () => (await info(page)).along, { timeout: 15_000 }).toBeGreaterThan(8);
+  };
+  const ways = {
+    'turning the planet': swipe,
+    zooming: pinch,
+    'zooming and turning': async (page: Page) => {
+      await pinch(page);
+      await swipe(page);
+    },
+    riding: rideFar,
+    'riding, and looking at the whole planet': async (page: Page) => {
+      await rideFar(page);
+      await page.locator('.bar .map').tap();
+      await swipe(page);
+    },
+  };
+  for (const [name, wander] of Object.entries(ways))
+    test(`brings back the first view after ${name}, and is gone there`, async ({ page }) => {
+      await openWithoutPicture(page);
+      const home = page.locator('.home');
+      const first = await view(page);
+      await expect(home).toBeHidden();
+      // Twice, because the second time must be no different.
+      for (let i = 0; i < 2; i++) {
+        await wander(page);
+        await expect(home).toBeVisible();
+        expect(await view(page)).not.toEqual(first);
+        const color = await home.evaluate((el) => getComputedStyle(el).backgroundColor);
+        expect(color, 'it does not look pressed').toBe('rgb(255, 255, 255)');
+        const box = (await home.boundingBox())!;
+        // An impatient visitor taps more than once. That must not reach the planet behind it.
+        for (let k = 0; k < 4; k++) {
+          await page.touchscreen.tap(box.x + 22, box.y + 22);
+          await page.waitForTimeout(150);
+        }
+        await expect(home).toBeHidden();
+        await expect.poll(() => view(page)).toEqual(first);
+        await expect(page.locator('.intro h1')).toBeVisible();
+        await expect(page.locator('.controls')).toBeHidden();
+      }
+      // And the ride starts from the beginning.
+      await page.locator('button.start').tap();
+      await atStop(page, 'boston');
+      expect((await info(page)).riding).toBe(true);
+    });
+
+  test('stays away while nobody has touched anything', async ({ page }) => {
+    await openWithoutPicture(page);
+    // The planet sways by itself in that time.
+    await expect(page.getByText(site.ui.hintSpin)).toBeVisible();
+    for (let i = 0; i < 10; i++) {
+      await expect(page.locator('.home')).toBeHidden();
+      await page.waitForTimeout(250);
+    }
+  });
+});
+
 test('the globe leads back out, and the keyboard goes on from the start button', async ({ page }) => {
   await openWithoutPicture(page);
   for (let i = 0; i < 3; i++) await button(page, site.ui.zoomIn).press('Enter');
-  const out = page.locator('.way-out');
+  const out = page.locator('.home');
   await expect(out).toBeVisible();
-  await expect(out).toHaveAccessibleName(site.ui.map);
+  await expect(out).toHaveAccessibleName(site.ui.startOver);
   await out.focus();
   await page.keyboard.press('Enter');
   await expect(out).toBeHidden();
@@ -205,7 +303,7 @@ test('a pinch on a trackpad zooms the planet, and on the road it is left to the 
   for (let i = 0; i < 4; i++) await pinch(-20);
   await expect.poll(() => zoomOf(page)).toBeGreaterThan(0.4);
   expect(apart(await under(page, spot), held)).toBeLessThan(0.05);
-  await page.locator('.way-out').click();
+  await page.locator('.home').click();
   await page.locator('button.start').click();
   expect(await pinch(-20)).toBe(true);
 });

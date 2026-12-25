@@ -12,7 +12,7 @@ import { TAU, clamp, lerp, smooth, vec } from './math';
 import { buildFarSide, buildOcean } from './beyond';
 import { isDry } from './beyond/islands';
 import { buildPlaces } from './places';
-import { GAP, LAST, N, R, SPOTS, STRETCHES, WEST, stopAtStretch } from './planet';
+import { ARC, GAP, LAST, N, R, SPOTS, STRETCHES, WEST, stopAtStretch } from './planet';
 import { buildPlants } from './plants';
 import { QualityGovernor, type QualityStep } from './quality';
 import { Rider } from './rider';
@@ -28,8 +28,8 @@ export interface Paint extends Sky {
 export type Zoom = 'whole' | 'closer' | 'closest';
 
 export interface RideEvents {
-  /** The nearest stop changed. The number is a position in the list of stops. */
-  onStop(stop: number): void;
+  /** The nearest stop changed. The number is a position in the list of stops. Before he sets off there is none. */
+  onStop(stop: number | null): void;
   onAutoChange(riding: boolean): void;
   /** The camera is heading out to the whole planet, or down to the road. */
   onView(planet: boolean): void;
@@ -38,6 +38,8 @@ export interface RideEvents {
   /** The visitor tapped something while the whole planet was in view. */
   onTap(): void;
   onZoom(zoom: Zoom): void;
+  /** The visitor left the view that the page opens with, or is on the way back to it. */
+  onHome(home: boolean): void;
   /** Called only when a color or the progress changed since the last frame. */
   onPaint(paint: Paint): void;
   /** A sign was clicked. The editor uses this to open its field. */
@@ -71,6 +73,9 @@ const TOP_SPEED = 26;
 const TOP_SCROLL_SPEED = 40;
 /** How quickly he catches up with a finger on the timeline, and the fastest he goes to do so. */
 const SLIDE = { ease: 11, most: 120 };
+/** How quickly everything goes back to how the page opens, and how far the planet is turned there. */
+const HOMING = 2.6;
+const FIRST_SPIN = -0.4;
 /** The furthest the wheel can get ahead of him, so he stops soon after it does. */
 const MOST_OWED = 12;
 const FIELD_OF_VIEW = 30;
@@ -152,8 +157,8 @@ export class Ride {
   private position = 0;
   private velocity = 0;
   private goal: number | null = null;
-  /** He rushes to the goal, because a finger on the timeline waits for him. */
-  private rushing = false;
+  /** How much of a hurry he is in to get to the goal. Without any he rides there at his own pace. */
+  private hurry = 0;
   /** Where that finger is, from 0 at the first dot to 1 at the last. */
   private slid: number | null = null;
   /** How far the timeline is ahead of him. It stays under the finger, and then waits for him to catch up. */
@@ -170,7 +175,7 @@ export class Ride {
   /** 1 is night, 0 is day. */
   private night = 0;
   private nightGoal = 0;
-  private spin = -0.4;
+  private spin = FIRST_SPIN;
   private lean = 0;
   private leanGoal = 0;
   /** How much the planet turns by itself. It waits while someone holds it, and then slowly starts again. */
@@ -184,6 +189,10 @@ export class Ride {
   /** The landmark that moves to the middle while the camera comes closer. */
   private zoomSight: THREE.Object3D | null = null;
   private announcedZoom: Zoom = 'whole';
+  /** Nobody has changed the view that the page opens with. */
+  private home = true;
+  /** Everything is still on its way back to that view. */
+  private homing = false;
   /** How far the camera is from what it looks at. */
   private away = 1;
   /** The finger or mouse that moves the scene, and where it was last. */
@@ -306,6 +315,32 @@ export class Ride {
     this.zoomSpot = this.zoomSight = null;
   }
 
+  /** Brings back the view that the page opens with, wherever the visitor has got to. */
+  reset() {
+    this.takeOver();
+    this.showPlanet();
+    this.globe.stop();
+    this.hand = this.slid = null;
+    this.owed = this.velocity = this.drift = 0;
+    // The first stop again, the short way round.
+    this.goal = Math.round(this.position / ARC) * ARC;
+    this.hurry = HOMING;
+    if (this.calm) this.position = this.goal;
+    this.rider.faceForward();
+    this.started = false;
+    this.stop = -1;
+    this.events.onStop(null);
+    this.homing = true;
+    this.setHome(true);
+  }
+
+  private setHome(home: boolean) {
+    if (!home) this.homing = false;
+    if (home === this.home) return;
+    this.home = home;
+    this.events.onHome(home);
+  }
+
   /** The planet fills the picture, and can be turned and zoomed. */
   get onPlanet() {
     return this.distanceGoal > 0;
@@ -315,7 +350,10 @@ export class Ride {
   zoomBy(times: number, spot?: { x: number; y: number }) {
     if (!this.onPlanet) return;
     this.globe.stop();
-    this.zoomGoal = clamp(this.zoomGoal + this.zoomFor(times), 0, 1);
+    const goal = clamp(this.zoomGoal + this.zoomFor(times), 0, 1);
+    if (goal === this.zoomGoal) return;
+    this.setHome(false);
+    this.zoomGoal = goal;
     this.zoomSpot = spot ?? null;
     this.zoomSight = !spot && times > 1 ? this.nearestSight() : null;
   }
@@ -348,7 +386,7 @@ export class Ride {
     this.position = this.along * GAP;
     this.owed = 0;
     this.goal = SPOTS[stop]! * GAP;
-    this.rushing = false;
+    this.hurry = 0;
     if (this.calm) this.position = this.goal;
     if (SPOTS[stop] === LAST) this.setAuto(false);
   }
@@ -373,7 +411,7 @@ export class Ride {
       this.velocity = this.owed = 0;
     }
     this.goal = this.roadAt(at ?? Math.round(this.slid! * gaps) / gaps) * GAP;
-    this.rushing = true;
+    this.hurry = SLIDE.ease;
     this.slid = at;
     if (this.calm) this.position = this.goal;
   }
@@ -476,7 +514,7 @@ export class Ride {
       velocity: this.velocity,
       facing: this.rider.facing,
       riding: this.auto,
-      turned: this.globe.object.quaternion.angleTo(new THREE.Quaternion()),
+      turned: this.globe.tilt,
       zoom: this.zoom,
       calls,
       triangles,
@@ -503,12 +541,13 @@ export class Ride {
     if (this.slid !== null) this.ahead = this.slid - this.progress;
     else this.ahead *= Math.abs(this.ahead) < 0.0005 ? 0 : Math.exp(-dt * SLIDE.ease);
     this.lightUp(dt);
-    this.globe.update(dt, !this.distanceGoal);
+    this.globe.update(dt, !this.distanceGoal || this.homing);
     if (this.globe.turning !== this.turning) this.events.onTurning((this.turning = this.globe.turning));
     this.drift = this.turning ? 0 : lerp(this.drift, 1, 1 - Math.exp(-dt * 0.7));
     const { world, clouds, ticks } = this.stage;
     // Close by, whatever the visitor is looking at must not slip away.
-    if (this.distanceGoal) this.spin -= this.calm ? 0 : dt * 0.06 * this.drift * (1 - this.closeness);
+    if (this.homing) this.goHome(dt);
+    else if (this.distanceGoal) this.spin -= this.calm ? 0 : dt * 0.06 * this.drift * (1 - this.closeness);
     else this.spin = lerp(this.spin, Math.round(this.spin / TAU) * TAU, 1 - Math.exp(-dt * 2.6));
     this.distance = lerp(this.distance, this.distanceGoal, 1 - Math.exp(-dt * 2.1));
     // Visitors who asked for less motion get a straight cut instead of a swoop.
@@ -529,6 +568,18 @@ export class Ride {
     this.paint();
     this.zoomIn(dt);
     this.aimCamera(dt);
+  }
+
+  /** Turns the planet back to where it was when the page opened. The globe and the zoom see to themselves. */
+  private goHome(dt: number) {
+    const goal = FIRST_SPIN + Math.round((this.spin - FIRST_SPIN) / TAU) * TAU;
+    this.spin = lerp(this.spin, goal, this.calm ? 1 : 1 - Math.exp(-dt * HOMING));
+    this.drift = 0;
+    const left =
+      Math.abs(this.spin - goal) +
+      this.globe.tilt +
+      Math.abs((this.goal ?? this.position) - this.position) / R;
+    if (left < 0.01) this.homing = false;
   }
 
   /** Brings the camera closer, or further away, a little in every frame. */
@@ -575,18 +626,19 @@ export class Ride {
   private setView(distance: 0 | 1) {
     if (distance === this.distanceGoal) return;
     this.distanceGoal = distance;
+    if (!distance) this.setHome(false);
     this.events.onView(distance === 1);
   }
 
   private move(dt: number) {
     const along = this.along;
-    if (this.goal !== null && this.rushing) {
+    if (this.goal !== null && this.hurry) {
       const left = this.goal - this.position;
       const most = SLIDE.most * dt;
-      const step = clamp(left * (1 - Math.exp(-dt * SLIDE.ease)), -most, most);
+      const step = clamp(left * (1 - Math.exp(-dt * this.hurry)), -most, most);
       this.position += step;
-      // The last bit to the dot is no reason to turn round.
-      const rides = this.slid !== null || Math.abs(left) > GAP;
+      // The last bit to the dot is no reason to turn round. Neither is the way back to the start.
+      const rides = this.started && (this.slid !== null || Math.abs(left) > GAP);
       this.velocity = rides && dt ? clamp(step / dt, -TOP_SCROLL_SPEED, TOP_SCROLL_SPEED) : 0;
       if (Math.abs(left) < 0.02) {
         this.position = this.goal;
@@ -823,8 +875,9 @@ export class Ride {
   grab(x: number, y: number, time: number) {
     this.hand = { x, y, swipe: new Swipe(), trail: new Trail(time) };
     this.canvas.style.cursor = 'grabbing';
-    if (this.distanceGoal) this.globe.grab(this.rayAt(x, y), time);
-    else this.takeOver();
+    if (!this.distanceGoal) return this.takeOver();
+    this.setHome(false);
+    this.globe.grab(this.rayAt(x, y), time);
   }
 
   pull(x: number, y: number, time: number) {
@@ -868,6 +921,7 @@ export class Ride {
   /** Scrolling moves the scene the way it would move a page. A fresh scroll may pick a new direction. */
   scroll(deltaX: number, deltaY: number, fresh: boolean) {
     if (this.distanceGoal) {
+      this.setHome(false);
       const radius = (this.height / 2) * (R / this.away / HALF_VIEW);
       this.globe.roll(-deltaX / radius, -deltaY / radius);
       return;
@@ -885,6 +939,8 @@ export class Ride {
   }
 
   tap(x: number, y: number) {
+    // Whatever lies under the finger is only passing by.
+    if (this.homing) return;
     this.rayAt(x, y);
     const { picks } = this.stage;
     const [first] = raycaster.intersectObjects(

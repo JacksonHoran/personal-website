@@ -53,8 +53,9 @@ The doubled distance came from adding speed on top of the finger's own movement.
 10. **Two fingers zoom the planet.** It grows around the spot between them, and turns when they twist. A trackpad does the same around the pointer. It stretches a little past each end and springs back. On the road two fingers still enlarge the words.
 11. **Closer means lower.** The camera leans back as it comes down, so landmarks stand up the way they do on the ride, and the sun moves round to light their fronts. From straight above there would only be roofs.
 12. **There is a button for everything.** Nobody has to pinch. Plus and minus appear once the planet is larger than its box, and for whoever arrives with the Tab key. Plus heads for the nearest landmark, because the middle of the planet is often only water.
-13. **Two views, two sets of buttons.** The whole planet has the big name above it and the large buttons below it. Close by they all leave, and a small globe at the top leads back out. On the road the name is gone from the top, because the first card already says it.
+13. **Two views, two sets of buttons.** The whole planet has the big name above it and the large buttons below it. Close by they all leave. On the road the name is gone from the top, because the first card already says it.
 14. **The timeline is a slider.** A finger or the mouse slides along it, and he rushes after them. The knob stays under the finger, the name of the closest stop comes up above it, and the card gets out of the way. Letting go takes him to that stop, because the dots are what a visitor aims for. It pauses the autopilot, like any other swipe. Taps on the dots and the keyboard work as before, so nobody has to drag.
+15. **The globe starts over.** The small globe at the top does one thing. It brings back the view the page opens with, with the whole planet upright and him waiting at the first stop. It shows as soon as a visitor has changed anything about that view, and it is gone while that view is there. **Map** is something else. It shows the whole planet halfway through a ride, and **Keep riding** goes on from there.
 
 ## What was not chosen
 
