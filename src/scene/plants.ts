@@ -189,6 +189,7 @@ export function* buildPlants(stage: Stage) {
       trees.frustumCulled = ink.frustumCulled = false;
       stage.world.add(trees, ink);
       stage.addOutline(ink);
+      for (const o of [trees, ink]) stage.grow(o, 0.9);
       stage.addChunk(((part + 0.5) * GAP) / R, 0.62, trees, ink);
     }
     yield;

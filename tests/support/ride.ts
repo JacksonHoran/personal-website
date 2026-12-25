@@ -18,7 +18,9 @@ declare global {
 
 export async function openRide(page: Page, path = '/') {
   await page.goto(path);
-  await page.waitForFunction(() => window.__ride, null, { timeout: 40_000 });
+  await page.waitForFunction(() => window.__ride && document.querySelector('.ride.ready'), null, {
+    timeout: 40_000,
+  });
 }
 
 /** Only movement counts here. Without a graphics card, drawing would hold it up. */
