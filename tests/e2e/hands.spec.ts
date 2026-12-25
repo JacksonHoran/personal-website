@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import site from '../../content/site.json' with { type: 'json' };
-import { atStop, info, openWithoutPicture, touch, type Spot } from '../support/ride';
+import { atStop, fingers, ground, info, openWithoutPicture, touch, type Spot } from '../support/ride';
 
 /** Real touches, which take the same way through the browser as a finger. */
 
@@ -123,6 +123,132 @@ test.describe('on a phone', () => {
       expect((await info(page)).along).toBeCloseTo(along, 1);
     }
     await touch(cdp, 'touchEnd');
+  });
+});
+
+test.describe('a finger on the whole planet', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  const middle = async (page: Page): Promise<Spot> => {
+    const box = (await page.locator('.planet').boundingBox())!;
+    return [box.x + box.width / 2, box.y + box.height / 2];
+  };
+  const hold = async (page: Page) => {
+    const [x, y] = await middle(page);
+    const cdp = await page.context().newCDPSession(page);
+    await touch(cdp, 'touchStart', [x, y]);
+    for (let i = 1; i <= 5; i++) await touch(cdp, 'touchMove', [x + i * 4, y]);
+    await expect.poll(async () => (await info(page)).turned).toBeGreaterThan(0.01);
+    return cdp;
+  };
+
+  test('that stops it from rolling is not a tap as well', async ({ page }) => {
+    await openWithoutPicture(page);
+    const [x, y] = await middle(page);
+    await page.evaluate(() => {
+      const ride = window.__ride as unknown as { tap(x: number, y: number): void };
+      Object.assign(window, { taps: 0 });
+      ride.tap = () => void (window as unknown as { taps: number }).taps++;
+    });
+    const taps = () => page.evaluate(() => (window as unknown as { taps: number }).taps);
+    await page.touchscreen.tap(x, y);
+    expect(await taps()).toBe(1);
+
+    const cdp = await page.context().newCDPSession(page);
+    await touch(cdp, 'touchStart', [x - 60, y]);
+    for (let i = 1; i <= 10; i++) await touch(cdp, 'touchMove', [x - 60 + i * 12, y]);
+    await touch(cdp, 'touchEnd');
+    await touch(cdp, 'touchStart', [x, y]);
+    await touch(cdp, 'touchEnd');
+    expect(await taps()).toBe(1);
+    const { turned } = await info(page);
+    await page.waitForTimeout(300);
+    expect((await info(page)).turned).toBeCloseTo(turned, 2);
+    // Now that it rests, a tap is a tap again.
+    await page.touchscreen.tap(x, y);
+    expect(await taps()).toBe(2);
+  });
+
+  test('keeps the ground still while he rides on', async ({ page }) => {
+    await openWithoutPicture(page);
+    await page.locator('button.start').tap();
+    await atStop(page, 'boston');
+    await page.locator('.track button').last().tap();
+    await page.locator('.bar .map').tap();
+    const cdp = await hold(page);
+    const held = await ground(page);
+    for (let i = 0; i < 5; i++) {
+      await page.waitForTimeout(100);
+      expect(Math.abs((await ground(page)) - held)).toBeLessThan(0.01);
+    }
+    await touch(cdp, 'touchEnd');
+    await expect.poll(async () => (await info(page)).along, { timeout: 15_000 }).toBeCloseTo(14, 1);
+  });
+
+  test('keeps the ground still right after the globe button, and afterwards too', async ({ page }) => {
+    await openWithoutPicture(page);
+    await page.locator('button.start').tap();
+    await atStop(page, 'boston');
+    await page.locator('.track button').nth(4).tap();
+    await expect.poll(async () => (await info(page)).along, { timeout: 15_000 }).toBeGreaterThan(5);
+    await page.locator('.home').tap();
+    const cdp = await hold(page);
+    const held = await ground(page);
+    await page.waitForTimeout(400);
+    expect(Math.abs((await ground(page)) - held)).toBeLessThan(0.01);
+    await touch(cdp, 'touchEnd');
+    // All that is left then is the slow turn it always makes.
+    await page.waitForTimeout(400);
+    expect(Math.abs((await ground(page)) - held)).toBeLessThan(0.05);
+    // And the ride still starts at the beginning.
+    await expect.poll(async () => Math.min(14.99, (await info(page)).along) % 14.95).toBeLessThan(0.1);
+  });
+});
+
+test.describe('on an enlarged page', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test('one finger moves the page and does not send him off', async ({ page }) => {
+    await startWithoutPicture(page);
+    await pause(page);
+    await rideTo(page, 'medway');
+    await isStill(page);
+    const cdp = await page.context().newCDPSession(page);
+    const card = (await page.locator('.card').boundingBox())!;
+    const [x, y] = [card.x + card.width / 2, card.y + card.height / 2];
+    const apart = (d: number) => ({ 1: [x - d, y] as const, 2: [x + d, y] as const });
+    await fingers(cdp, 'touchStart', apart(30));
+    for (let d = 35; d <= 110; d += 5) {
+      await fingers(cdp, 'touchMove', apart(d));
+      await page.waitForTimeout(16);
+    }
+    await fingers(cdp, 'touchEnd', apart(110));
+    /** Which part of the page the window shows, and how much larger. */
+    const part = () =>
+      page.evaluate(() => {
+        const { scale, offsetLeft, offsetTop } = window.visualViewport!;
+        return { scale, left: offsetLeft, top: offsetTop };
+      });
+    await expect.poll(async () => (await part()).scale).toBeGreaterThan(1.5);
+    await isStill(page);
+    const { along } = await info(page);
+    for (const [dx, dy] of [
+      [-60, 0],
+      [60, 0],
+      [0, 60],
+    ] as const) {
+      // On an enlarged page, touches count from the corner of the part that shows.
+      const before = await part();
+      await swipe(page, line([x - before.left, y - before.top], dx, dy));
+      const after = await part();
+      expect(Math.abs(after.left - before.left) + Math.abs(after.top - before.top)).toBeGreaterThan(8);
+      expect((await info(page)).along).toBeCloseTo(along, 3);
+    }
+    // The scene beside the card still follows a finger.
+    await page.evaluate(() => window.scrollTo(0, 0));
+    const now = await part();
+    await swipe(page, line([x - now.left, card.y - 20 - now.top], -40, 0));
+    await expect.poll(async () => Math.abs((await info(page)).along - along)).toBeGreaterThan(0.02);
   });
 });
 
@@ -360,4 +486,66 @@ test('with a trackpad the scene goes the way the fingers go, and the planet turn
   await page.waitForTimeout(400);
   await page.mouse.wheel(0, 300);
   await expect.poll(async () => (await info(page)).along).toBeGreaterThan(along + 0.4);
+});
+
+test('one notch of the wheel stays one notch for visitors who asked for less motion', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await startWithoutPicture(page);
+  await atStop(page, 'boston');
+  const { along } = await info(page);
+  await page.mouse.move(300, 300);
+  await page.mouse.wheel(0, 100);
+  await expect.poll(async () => (await info(page)).along).toBeGreaterThan(along + 0.1);
+  await page.waitForTimeout(1000);
+  // One stretch is 9 units long, and this was not even 2.
+  expect((await info(page)).along).toBeLessThan(along + 0.3);
+});
+
+test('Keep riding leads on from the last stop too', async ({ page }) => {
+  await startWithoutPicture(page);
+  await atStop(page, 'boston');
+  await page.locator('.track button').last().click();
+  await expect.poll(async () => (await info(page)).along, { timeout: 20_000 }).toBeCloseTo(14, 1);
+  await isStill(page);
+  await page.locator('.bar .map').click();
+  await page.locator('button.start').click();
+  await expect.poll(async () => (await info(page)).along).toBeGreaterThan(14.1);
+  expect((await info(page)).riding).toBe(true);
+});
+
+test('past the last stop he rides on to the first ones, and not all the way back', async ({ page }) => {
+  await startWithoutPicture(page);
+  await atStop(page, 'boston');
+  await page.evaluate(() => {
+    window.__ride!.hold(14.6);
+    window.__ride!.release();
+  });
+  await page.locator('.track button').nth(1).click();
+  const passed: number[] = [];
+  await expect
+    .poll(async () => passed[passed.push((await info(page)).along) - 1], { timeout: 15_000, intervals: [50] })
+    .toBeCloseTo(2, 1);
+  expect(passed.filter((along) => along > 2.5 && along < 14.5)).toEqual([]);
+});
+
+test('the arrow keys count from the first stop right after starting over', async ({ page }) => {
+  await startWithoutPicture(page);
+  await atStop(page, 'boston');
+  const goal = () =>
+    page.evaluate(() => {
+      const { goal } = window.__ride as unknown as { goal: number | null };
+      return goal === null ? null : Math.round((goal / 9.006) * 2) / 2;
+    });
+  for (const [key, next] of [
+    ['ArrowLeft', 2],
+    // There is nothing before the first stop, so he keeps going there.
+    ['ArrowRight', 15],
+  ] as const) {
+    await page.evaluate(() => window.__ride!.hold(9));
+    await page.evaluate(() => window.__ride!.release());
+    await page.locator('.home').click();
+    await page.locator('button.start').click();
+    await page.keyboard.press(key);
+    expect(await goal(), key).toBe(next);
+  }
 });

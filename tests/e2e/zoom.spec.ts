@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import site from '../../content/site.json' with { type: 'json' };
-import { atStop, info, openWithoutPicture, touch, type Spot } from '../support/ride';
+import { atStop, fingers, info, openWithoutPicture, touch, type Spot } from '../support/ride';
 
 const zoomOf = async (page: Page) => (await info(page)).zoom;
 const ride = (page: Page) => page.locator('.ride');
@@ -61,19 +61,63 @@ test.describe('with two fingers', () => {
     await openWithoutPicture(page);
     const spot = await middle(page);
     const cdp = await page.context().newCDPSession(page);
-    const [a, b] = around(spot, 80);
-    await touch(cdp, 'touchStart', a);
-    await touch(cdp, 'touchStart', a, b);
-    for (let d = 90; d <= 200; d += 10) await touch(cdp, 'touchMove', ...around(spot, d));
-    const [stays] = around(spot, 200);
-    await touch(cdp, 'touchEnd', stays);
+    const both = (d: number) => ({ 1: around(spot, d)[0], 2: around(spot, d)[1] });
+    await fingers(cdp, 'touchStart', { 1: both(80)[1] });
+    await fingers(cdp, 'touchStart', both(80));
+    for (let d = 90; d <= 200; d += 10) await fingers(cdp, 'touchMove', both(d));
+    const { 1: stays, 2: leaves } = both(200);
+    await fingers(cdp, 'touchEnd', { 2: leaves });
     const before = await under(page, spot);
     await page.waitForTimeout(400);
     expect(apart(await under(page, spot), before)).toBeLessThan(0.02);
-    for (let i = 1; i <= 10; i++) await touch(cdp, 'touchMove', [stays[0] + i * 10, stays[1]]);
+    for (let i = 1; i <= 10; i++) await fingers(cdp, 'touchMove', { 1: [stays[0] + i * 10, stays[1]] });
     await expect.poll(async () => apart(await under(page, spot), before)).toBeGreaterThan(0.1);
-    await touch(cdp, 'touchEnd');
+    await fingers(cdp, 'touchEnd', { 1: stays });
     await expect(ride(page)).toHaveClass(/from-space/);
+  });
+
+  test('the planet does not jump when one of three fingers leaves', async ({ page }) => {
+    await openWithoutPicture(page);
+    const [x, y] = await middle(page);
+    const cdp = await page.context().newCDPSession(page);
+    const [a, b, c] = [
+      [x - 50, y - 100],
+      [x + 50, y - 100],
+      [x - 60, y + 160],
+    ] as const;
+    await fingers(cdp, 'touchStart', { 1: a });
+    await fingers(cdp, 'touchStart', { 1: a, 2: b });
+    await fingers(cdp, 'touchMove', { 1: a, 2: [b[0] + 2, b[1]] });
+    await fingers(cdp, 'touchStart', { 1: a, 2: [b[0] + 2, b[1]], 3: c });
+    const [zoom, spot] = [await zoomOf(page), await under(page, [x, y])];
+    await fingers(cdp, 'touchEnd', { 1: a });
+    await fingers(cdp, 'touchMove', { 2: b, 3: c });
+    await page.waitForTimeout(200);
+    expect(Math.abs((await zoomOf(page)) - zoom)).toBeLessThan(0.05);
+    expect(apart(await under(page, [x, y]), spot)).toBeLessThan(0.05);
+    // The two that are left still zoom.
+    for (let i = 1; i <= 8; i++)
+      await fingers(cdp, 'touchMove', { 2: [b[0], b[1] - i * 10], 3: [c[0], c[1] + i * 10] });
+    await expect.poll(() => zoomOf(page)).toBeGreaterThan(zoom + 0.1);
+    await fingers(cdp, 'touchEnd', { 2: b, 3: c });
+  });
+
+  test('a pinch that the mouse interrupts does not hold him back later', async ({ page }) => {
+    await openWithoutPicture(page);
+    const spot = await middle(page);
+    const cdp = await page.context().newCDPSession(page);
+    await touch(cdp, 'touchStart', around(spot, 80)[0]);
+    await touch(cdp, 'touchStart', ...around(spot, 80));
+    await touch(cdp, 'touchMove', ...around(spot, 90));
+    await page.locator('canvas').evaluate((el) => {
+      const mouse = { pointerId: 99, pointerType: 'mouse', isPrimary: true, bubbles: true };
+      el.dispatchEvent(new PointerEvent('pointerdown', { ...mouse, clientX: 30, clientY: 200, buttons: 1 }));
+      el.dispatchEvent(new PointerEvent('pointerup', { ...mouse, clientX: 30, clientY: 200 }));
+    });
+    await touch(cdp, 'touchEnd');
+    await page.locator('button.start').tap();
+    await atStop(page, 'boston');
+    await expect.poll(async () => (await info(page)).along).toBeGreaterThan(0.05);
   });
 
   test('the page shows one set of buttons for the whole planet and another one close by', async ({
@@ -387,6 +431,56 @@ test('a pinch on a trackpad zooms the planet, and on the road it is left to the 
   await page.locator('button.start').click();
   expect(await pinch(-20)).toBe(true);
 });
+
+test('leaving the planet in the middle of a pinch in Safari does not hold him back', async ({ page }) => {
+  await openWithoutPicture(page);
+  const [x, y] = await middle(page);
+  const send = (type: string, scale: number) =>
+    page.locator('canvas').evaluate(
+      (el, { type, ...more }) =>
+        void el.dispatchEvent(
+          Object.assign(new MouseEvent(type, { bubbles: true, cancelable: true }), {
+            rotation: 0,
+            scale: more.scale,
+          }),
+        ),
+      { type, scale, x, y },
+    );
+  await send('gesturestart', 1);
+  await send('gesturechange', 1.05);
+  await page.locator('button.start').press('Enter');
+  await send('gestureend', 1.05);
+  await atStop(page, 'boston');
+  await expect.poll(async () => (await info(page)).along).toBeGreaterThan(0.05);
+});
+
+for (const [width, height] of [
+  [360, 294],
+  [500, 1800],
+] as const)
+  test(`the planet and the sky around it are in the picture at ${width} by ${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await openWithoutPicture(page);
+    await page.waitForTimeout(300);
+    const away = await page.evaluate(() => {
+      type Body = { position: { distanceTo(to: unknown): number }; getWorldPosition(v: unknown): unknown };
+      const { camera, heavens } = window.__ride as unknown as {
+        camera: { far: number; position: { length(): number } };
+        heavens: { sun: Body; stars: { geometry: { attributes: { position: { array: Float32Array } } } } };
+      };
+      const [x, y, z] = heavens.stars.geometry.attributes.position.array;
+      return {
+        planet: camera.position.length() + 30,
+        sun: heavens.sun.position.distanceTo(camera.position),
+        stars: Math.hypot(x!, y!, z!),
+        far: camera.far,
+      };
+    });
+    // From front to back.
+    expect(away.sun).toBeGreaterThanOrEqual(away.planet - 1);
+    expect(away.stars).toBeGreaterThan(away.sun);
+    expect(away.far).toBeGreaterThan(away.stars);
+  });
 
 test('Safari on a Mac pinches in its own way', async ({ page }) => {
   await openWithoutPicture(page);
