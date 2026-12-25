@@ -92,11 +92,15 @@
     opacity 0.3s,
     visibility 0.3s;
 }
-/* Close by, the planet needs the whole window. A button at the top takes over (.begin). */
+/* Close by, the planet needs the whole window. A button at the top leads back out (.way-out). */
 .zoomed .words,
 .zoomed .intro .actions {
   opacity: 0;
   visibility: hidden;
+}
+/* On the way back the buttons are there at once, because the keyboard focus may go to them. */
+.ride:not(.zoomed) .intro .actions {
+  transition: opacity 0.3s;
 }
 .words h1 {
   --one-line: calc(168vw / var(--letters));
@@ -298,7 +302,7 @@
 /* Without JavaScript nothing can start, so only the résumé link is offered. */
 @media (scripting: none) {
   .start,
-  .begin,
+  .way-out,
   .zoom {
     display: none;
   }
@@ -319,33 +323,27 @@
 .site-header > * {
   pointer-events: auto;
 }
-.who {
+.way-out {
+  width: 44px;
   margin-right: auto;
-  padding: 0 4px;
-  background: none;
-  color: var(--ink);
-  font: 800 22px/1 var(--display);
-}
-.who:hover {
-  background: none;
-  color: var(--ink);
-  text-decoration: underline;
-}
-.begin {
-  flex: 1 1 0;
-  max-width: max-content;
-  margin-right: auto;
+  padding: 0;
   transition:
     opacity 0.3s,
     visibility 0.3s,
     background 0.15s;
+}
+.way-out svg {
+  width: 24px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.9;
 }
 .site-header .copied,
 .card .copied {
   top: 72px;
   bottom: auto;
 }
-.ride:not(.zoomed) .begin,
+.ride:not(.zoomed) .way-out,
 .from-space .controls {
   opacity: 0;
   visibility: hidden;
@@ -475,6 +473,13 @@
   justify-content: space-between;
   height: 44px;
   margin: 0 46px;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.track.sliding,
+.track.sliding button {
+  cursor: grabbing;
 }
 .track::before,
 .fill {
@@ -489,8 +494,9 @@
 }
 .fill {
   left: auto;
-  width: 0;
+  width: var(--at, 0%);
   background: var(--red);
+  pointer-events: none;
 }
 .track button {
   position: relative;
@@ -518,10 +524,41 @@
 .track .past::before {
   border-color: var(--red);
 }
-.track [aria-current]::before {
-  border-color: var(--red);
+.knob {
+  position: absolute;
+  top: 1px;
+  right: calc(var(--at, 0%) - 12px);
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
   background: var(--red);
-  transform: scale(1.35);
+  pointer-events: none;
+}
+.knob::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: inherit;
+  /* Keeps it apart from the dot it has just left. */
+  box-shadow: 0 0 0 2px var(--paper);
+  transition: transform 0.2s;
+}
+.sliding .knob::before {
+  transform: scale(1.4);
+}
+.track .knob span {
+  bottom: calc(100% + 24px);
+  top: auto;
+  left: 50%;
+  padding: 9px 13px;
+  border-radius: 10px;
+  background: var(--text);
+  color: var(--paper);
+  font-size: 17px;
+  font-weight: 700;
+  visibility: visible;
+  transform: translateX(-50%);
 }
 .track span {
   position: absolute;
@@ -648,13 +685,9 @@
     gap: 5px;
     padding: 8px 10px;
   }
-  .site-header .btn,
-  .begin {
+  .site-header .btn {
     padding: 0 11px;
     font-size: 15px;
-  }
-  .who {
-    font-size: 18px;
   }
   .banner {
     top: 72px;
@@ -714,27 +747,10 @@
     right: 16px;
   }
 }
-/* The name takes one line per word, which leaves room for the buttons next to it. */
-@media (max-width: 460px) {
-  .who {
-    width: min-content;
-    white-space: normal;
-    text-align: left;
-  }
-  /* The start button needs one line for itself. The email button waits for the whole planet. */
-  .zoomed .site-header .copy-email {
-    display: none;
-  }
-}
 @media (max-width: 380px) {
-  .site-header .btn,
-  .begin {
+  .site-header .btn {
     padding: 0 9px;
     font-size: 14px;
-  }
-  .who {
-    padding: 0 2px;
-    font-size: 16px;
   }
 }
 @media (max-height: 620px) and (min-width: 641px) {

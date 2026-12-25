@@ -6,7 +6,7 @@ import type { Ride } from '@/scene/ride';
 /** Wheel events closer together than this are one turn of the wheel, or one swipe on a trackpad. */
 const WHEEL_PAUSE_MS = 200;
 /** Movement up to this many pixels is a click, a tap, or a finger resting on the mouse. */
-const STEADY = { mouse: 6, touch: 10, wheel: 4 };
+export const STEADY = { mouse: 6, touch: 10, wheel: 4 };
 /** How much a pinch on a trackpad zooms for each unit it sends. A mouse sends far more of them at once. */
 const PINCH = { speed: 0.012, most: 40 };
 
@@ -67,7 +67,8 @@ export function useHands(root: RefObject<HTMLElement | null>, ride: RefObject<Ri
       hand = null;
       swiped = false;
       const target = e.target as Element;
-      if (e.button !== 0 || target.closest('dialog')) return;
+      // The timeline reads its own slides (see use-slider.ts).
+      if (e.button !== 0 || target.closest('dialog, .track')) return;
       // With a mouse, people select words on the card.
       const mouse = e.pointerType === 'mouse';
       if (mouse && target !== canvas) return;

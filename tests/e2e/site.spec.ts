@@ -382,9 +382,8 @@ test('fits a 360 pixel phone with no sideways scrolling and with buttons big eno
     await check();
     const card = (await page.locator('.card').boundingBox())!;
     const bar = (await page.locator('.bar').boundingBox())!;
-    const name = (await page.locator('.who').boundingBox())!;
-    const next = (await page.locator('.site-header a').first().boundingBox())!;
-    expect(name.x + name.width).toBeLessThanOrEqual(next.x);
+    const link = (await page.locator('.site-header a').first().boundingBox())!;
+    expect(link.x).toBeGreaterThanOrEqual(0);
     expect(card.y).toBeGreaterThan(60);
     expect(card.y + card.height).toBeLessThanOrEqual(bar.y);
   }

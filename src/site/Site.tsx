@@ -36,8 +36,6 @@ interface Props {
 
 /** The time a card takes to leave before the next one enters. It matches the CSS. */
 const SWAP_MS = 380;
-/** Longer than the pause within a double click. */
-const LANDING_MS = 600;
 /** The time the planet takes to appear. It matches the CSS. */
 const APPEAR_MS = 600;
 
@@ -47,16 +45,19 @@ export function Site({ content, onReady, onSign }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const sky = useRef<HTMLDivElement>(null);
   const root = useRef<HTMLDivElement>(null);
-  const fill = useRef<HTMLDivElement>(null);
+  const track = useRef<HTMLDivElement>(null);
   const planet = useRef<HTMLDivElement>(null);
+  const startButton = useRef<HTMLButtonElement>(null);
+  const outButton = useRef<HTMLButtonElement>(null);
   const play = useRef<HTMLButtonElement>(null);
   const [resumeOpen, setResumeOpen] = useState(false);
+  const [sliding, setSliding] = useState(false);
 
   // Sky and progress change on every frame of the ride, so they skip React.
   const onPaint = ({ top, bottom, text, progress }: Paint) => {
     if (sky.current) sky.current.style.background = `linear-gradient(${top}, ${bottom} 74%)`;
     root.current?.style.setProperty('--ink', text);
-    if (fill.current) fill.current.style.width = `${progress * 100}%`;
+    track.current?.style.setProperty('--at', `${progress * 100}%`);
   };
   const night = useNight();
   const hints = useHints();
@@ -72,8 +73,6 @@ export function Site({ content, onReady, onSign }: Props) {
   });
   const shown = useDelayed(stop, SWAP_MS);
   const appeared = useDelayed(state, APPEAR_MS) === 'ready';
-  // The name and a start button share one spot. The second half of a double click must not go back out.
-  const wasInSpace = useDelayed(fromSpace, LANDING_MS);
 
   useEffect(() => {
     if (state === 'loading') return;
@@ -94,6 +93,11 @@ export function Site({ content, onReady, onSign }: Props) {
     requestAnimationFrame(() => play.current?.focus({ preventScroll: true }));
   };
   const showPlanet = () => ride.current?.showPlanet();
+  // The way back out disappears once the whole planet is in view, and the keyboard focus moves on.
+  useEffect(() => {
+    if (zoom !== 'whole' || document.activeElement !== outButton.current) return;
+    startButton.current?.focus({ preventScroll: true });
+  }, [zoom]);
   const openResume = (e: MouseEvent) => {
     // A new tab or window still gets the résumé page.
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
@@ -208,6 +212,7 @@ export function Site({ content, onReady, onSign }: Props) {
         />
         <div className="actions">
           <button
+            ref={startButton}
             className="go start"
             disabled={state === 'loading'}
             onClick={start}
@@ -223,20 +228,24 @@ export function Site({ content, onReady, onSign }: Props) {
       </section>
 
       <header className="site-header">
-        {fromSpace || wasInSpace ? (
-          <button className="go begin" onClick={start} {...mark(`ui.${setOff}`)}>
-            {ui[setOff]}
-          </button>
-        ) : (
-          <button className="who" onClick={showPlanet} {...mark('person.name')}>
-            {person.name}
-          </button>
-        )}
+        <button
+          ref={outButton}
+          className="way-out"
+          aria-label={ui.map}
+          title={ui.map}
+          onClick={showPlanet}
+          {...mark('ui.map')}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="8.8" />
+            <path d="M3.2 12h17.6M12 3.2c-5 5-5 12.6 0 17.6M12 3.2c5 5 5 12.6 0 17.6" />
+          </svg>
+        </button>
         {links}
       </header>
 
       <section className="controls" aria-label={ui.timelineLabel}>
-        <div className={`card ${arrived && card ? '' : 'out'}`}>
+        <div className={`card ${arrived && card && !sliding ? '' : 'out'}`}>
           {shown !== null && <CardView content={content} stop={shown} onResume={openResume} />}
         </div>
         <Timeline
@@ -244,9 +253,13 @@ export function Site({ content, onReady, onSign }: Props) {
           stop={stop ?? -1}
           riding={riding}
           onGo={(index) => ride.current?.go(index)}
+          onSlide={(at) => {
+            setSliding(at !== null);
+            ride.current?.slide(at);
+          }}
           onMap={showPlanet}
           onToggle={() => ride.current?.toggleAuto()}
-          fillRef={fill}
+          trackRef={track}
           playRef={play}
         />
       </section>

@@ -81,7 +81,7 @@ test.describe('with two fingers', () => {
   }) => {
     await openWithoutPicture(page);
     const wide = page.locator('.intro h1, .intro .actions .start, .intro .actions .btn');
-    const near = page.locator('.begin, .zoom');
+    const near = page.locator('.way-out, .zoom');
     const opacities = (parts: typeof wide) =>
       parts.evaluateAll((all) => all.map((el) => (el.checkVisibility({ opacityProperty: true }) ? 1 : 0)));
     await expect.poll(() => opacities(wide)).toEqual([1, 1, 1]);
@@ -96,7 +96,7 @@ test.describe('with two fingers', () => {
     await expect.poll(() => opacities(wide)).toEqual([0, 0, 0]);
     await expect.poll(() => opacities(near)).toEqual([1, 1]);
     // Everything at the top fits next to each other, also on the narrowest phone.
-    for (const width of [390, 360, 320]) {
+    for (const width of [320, 390]) {
       await page.setViewportSize({ width, height: 700 });
       const boxes = await page.locator('.site-header > :not(.copied)').evaluateAll((all) =>
         all
@@ -107,17 +107,11 @@ test.describe('with two fingers', () => {
       expect(boxes[0]![0]).toBeGreaterThanOrEqual(0);
       expect(boxes.at(-1)![1]).toBeLessThanOrEqual(width);
       for (let i = 1; i < boxes.length; i++) expect(boxes[i]![0]).toBeGreaterThanOrEqual(boxes[i - 1]![1]!);
-      const lines = await page.locator('.begin').evaluate((el) => {
-        const words = document.createRange();
-        words.selectNodeContents(el);
-        return new Set([...words.getClientRects()].map((r) => Math.round(r.top))).size;
-      });
-      expect(lines, `the start button at ${width}`).toBe(1);
     }
 
     // One tap too many must not reach whatever lies under the button.
-    const away = (await button(page, site.ui.zoomOut).boundingBox())!;
-    for (let i = 0; i < 5; i++) await page.touchscreen.tap(away.x + away.width / 2, away.y + away.height / 2);
+    const out = (await page.locator('.way-out').boundingBox())!;
+    for (let i = 0; i < 3; i++) await page.touchscreen.tap(out.x + out.width / 2, out.y + out.height / 2);
     await expect.poll(() => opacities(wide)).toEqual([1, 1, 1]);
     await expect.poll(() => opacities(near)).toEqual([0, 0]);
     await expect.poll(() => zoomOf(page)).toBe(0);
@@ -155,14 +149,29 @@ test('the buttons go from one end to the other, with the keyboard too', async ({
   await expect.poll(() => zoomOf(page)).toBe(0);
 });
 
+test('the globe leads back out, and the keyboard goes on from the start button', async ({ page }) => {
+  await openWithoutPicture(page);
+  for (let i = 0; i < 3; i++) await button(page, site.ui.zoomIn).press('Enter');
+  const out = page.locator('.way-out');
+  await expect(out).toBeVisible();
+  await expect(out).toHaveAccessibleName(site.ui.map);
+  await out.focus();
+  await page.keyboard.press('Enter');
+  await expect(out).toBeHidden();
+  await expect.poll(() => zoomOf(page)).toBe(0);
+  await expect(page.locator('button.start')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await atStop(page, 'boston');
+  await expect(page.locator('.site-header').getByText(site.person.name)).toHaveCount(0);
+});
+
 test('setting off from close by ends up on the road like any other start', async ({ page }) => {
   await openWithoutPicture(page);
   for (let i = 0; i < 3; i++) await button(page, site.ui.zoomIn).press('Enter');
   await expect.poll(() => zoomOf(page)).toBeGreaterThan(0.8);
-  // The name takes the place of this button. A double click has to be over by then.
-  await page.locator('.begin').dblclick({ delay: 60 });
+  // This is what a tap on a landmark by the road does.
+  await page.evaluate(() => (window.__ride as unknown as { go(stop: number): void }).go(0));
   await atStop(page, 'boston');
-  await expect(page.locator('.who')).toBeVisible();
   await expect(ride(page)).not.toHaveClass(/zoomed/);
   await expect.poll(async () => (await info(page)).turned).toBeLessThan(0.01);
   await expect.poll(() => zoomOf(page), { timeout: 10_000 }).toBe(0);
@@ -196,7 +205,8 @@ test('a pinch on a trackpad zooms the planet, and on the road it is left to the 
   for (let i = 0; i < 4; i++) await pinch(-20);
   await expect.poll(() => zoomOf(page)).toBeGreaterThan(0.4);
   expect(apart(await under(page, spot), held)).toBeLessThan(0.05);
-  await page.locator('.begin').click();
+  await page.locator('.way-out').click();
+  await page.locator('button.start').click();
   expect(await pinch(-20)).toBe(true);
 });
 

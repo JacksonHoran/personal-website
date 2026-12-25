@@ -53,11 +53,12 @@ The doubled distance came from adding speed on top of the finger's own movement.
 10. **Two fingers zoom the planet.** It grows around the spot between them, and turns when they twist. A trackpad does the same around the pointer. It stretches a little past each end and springs back. On the road two fingers still enlarge the words.
 11. **Closer means lower.** The camera leans back as it comes down, so landmarks stand up the way they do on the ride, and the sun moves round to light their fronts. From straight above there would only be roofs.
 12. **There is a button for everything.** Nobody has to pinch. Plus and minus appear once the planet is larger than its box, and for whoever arrives with the Tab key. Plus heads for the nearest landmark, because the middle of the planet is often only water.
-13. **Two views, two sets of buttons.** The whole planet has the big name above it and the large buttons below it. Close by they all leave, and one start button at the top takes their place.
+13. **Two views, two sets of buttons.** The whole planet has the big name above it and the large buttons below it. Close by they all leave, and a small globe at the top leads back out. On the road the name is gone from the top, because the first card already says it.
+14. **The timeline is a slider.** A finger or the mouse slides along it, and he rushes after them. The knob stays under the finger, the name of the closest stop comes up above it, and the card gets out of the way. Letting go takes him to that stop, because the dots are what a visitor aims for. It pauses the autopilot, like any other swipe. Taps on the dots and the keyboard work as before, so nobody has to drag.
 
 ## What was not chosen
 
-- **Snapping to the nearest stop.** The card already belongs to the nearest stop, so there is nothing to line up, and snapping would break the first rule.
+- **Snapping to the nearest stop after a swipe on the scene.** The card already belongs to the nearest stop, so there is nothing to line up, and snapping would break the first rule.
 - **Turning the planet around one axis at a time.** It is simpler, but it cannot follow a swipe in a circle.
 - **Zooming with a plain wheel or two fingers sliding on a trackpad.** Those already turn the planet, and a browser cannot tell a wheel from a trackpad. Holding Ctrl makes the wheel zoom.
 - **Autopilot that comes back after a pause.** It was tried here at about a second and a half, and it took visitors away from what they had just scrolled to. Baymard's advice for carousels is the same, and so is the W3C's.
@@ -65,6 +66,7 @@ The doubled distance came from adding speed on top of the finger's own movement.
 ## Where it lives
 
 - `src/site/use-hands.ts` listens to fingers, the mouse and the wheel.
+- `src/site/use-slider.ts` listens to slides along the timeline.
 - `src/scene/hands.ts` reads direction and speed from a swipe.
 - `src/scene/globe.ts` is the planet in the hand.
 - `src/scene/ride.ts` moves the camera, and `src/site/ZoomButtons.tsx` holds the two buttons.
