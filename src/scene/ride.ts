@@ -6,8 +6,9 @@ import { careerStops } from '@/content/view';
 import { Globe, gripAt } from './globe';
 import { Swipe, Trail } from './hands';
 import { Heavens, SKY } from './heavens';
+import { Kit, WHITE, box, forgetShapes } from './kit';
 import { buildLand } from './land';
-import { uNight, uPixel, uTime } from './materials';
+import { INK, PAINT, uNight, uPixel, uTime } from './materials';
 import { TAU, clamp, lerp, smooth, vec } from './math';
 import { buildFarSide, buildOcean } from './beyond';
 import { isDry } from './beyond/islands';
@@ -55,6 +56,8 @@ export interface Frame {
 }
 
 export interface RideOptions extends RideEvents {
+  /** The bare planet can be shown. The landmarks grow on it while the rest is being built. */
+  onFirstLook(ride: Ride): void;
   canvas: HTMLCanvasElement;
   content: SiteContent;
   fonts: Fonts;
@@ -116,21 +119,59 @@ const LIGHT_CLOSE: typeof LIGHT_ON_ROAD = {
 
 const SLICE_MS = 5;
 
-/** Lets the browser handle clicks and draw before the next bit of work. */
+/**
+ * Lets the browser handle clicks and draw before the next bit of work. A timer would do as well, but browsers make
+ * each one wait 4 ms, which adds up to almost as much as the work. `scheduler.yield` goes the other way. It comes
+ * back before anything else gets a turn, and then the planet is not drawn until everything on it is built.
+ */
 const breathe = () =>
-  'scheduler' in window && 'yield' in window.scheduler
-    ? window.scheduler.yield()
-    : new Promise<void>((resolve) => setTimeout(resolve));
+  new Promise<void>((resolve) => {
+    const { port1, port2 } = new MessageChannel();
+    port1.onmessage = () => {
+      port1.close();
+      resolve();
+    };
+    port2.postMessage(null);
+  });
 
-/** Runs a long job a few milliseconds at a time and lets the browser do its own work in between. */
-async function inSlices(job: Generator<void>, signal: AbortSignal) {
+/**
+ * Runs a long job a few milliseconds at a time and lets the browser do its own work in between. It says how long
+ * both took.
+ */
+async function inSlices(
+  job: Generator<void>,
+  signal: AbortSignal,
+  onSlice?: (worked: number, waited: number) => void,
+) {
   let start = performance.now();
   while (!job.next().done) {
-    if (performance.now() - start < SLICE_MS) continue;
+    const pause = performance.now();
+    if (pause - start < SLICE_MS) continue;
     await breathe();
     signal.throwIfAborted();
-    start = performance.now();
+    const end = performance.now();
+    onSlice?.(pause - start, end - pause);
+    start = end;
   }
+}
+
+/**
+ * One of each kind of thing that is only built later: signs, and shapes drawn many at a time, with and without
+ * colors of their own. Nobody ever sees these.
+ */
+function samples() {
+  const shape = new Kit().add(box(1, 1, 1), WHITE).geometry();
+  const colored = new THREE.InstancedMesh(shape, PAINT, 1);
+  colored.setColorAt(0, new THREE.Color());
+  const plain = new THREE.InstancedMesh(shape, PAINT, 1);
+  colored.receiveShadow = plain.receiveShadow = true;
+  const sign = new THREE.MeshBasicMaterial({ map: new THREE.Texture(), transparent: true });
+  return new THREE.Group().add(
+    colored,
+    plain,
+    new THREE.InstancedMesh(shape, INK, 1),
+    new THREE.Mesh(shape, sign),
+  );
 }
 
 /** The ride: camera, autopilot, sky and input. It knows nothing about the page around it. */
@@ -218,25 +259,42 @@ export class Ride {
   /** Milliseconds until that work starts. The page finishes loading first. */
   private settling = 900;
 
-  /** Builds and draws the scene in short slices, so the page stays responsive while it loads. */
+  /** Milliseconds that may go into drawing while the rest is still being built. See `create`. */
+  private toDraw = 0;
+
+  /**
+   * Builds the scene in short slices, so the page stays responsive while it loads. The planet comes first and is
+   * shown as soon as the graphics card is ready for it, and everything else grows on it.
+   */
   static async create(options: RideOptions) {
     const { signal } = options;
     await breathe();
     const ride = new Ride(options);
     const { renderer, scene, camera, stage } = ride;
+    let firstLook: Promise<void> | undefined;
     try {
       await breathe();
-      await inSlices(ride.build(), signal);
-      await renderer.compileAsync(scene, camera);
+      await inSlices(ride.buildPlanet(), signal);
+      firstLook = renderer.compileAsync(scene, camera).then(() => {
+        if (signal.aborted) return;
+        ride.resize();
+        options.onFirstLook(ride);
+        ride.toDraw = 0;
+        ride.listen();
+        ride.resume();
+      });
+      // Drawing gets half as much time as building. Otherwise a slow device would hardly do anything but draw.
+      await inSlices(ride.buildRest(), signal, (worked, waited) => {
+        ride.toDraw = Math.min(ride.toDraw + worked / 2 - waited, 50);
+      });
+      await firstLook;
       signal.throwIfAborted();
-      await inSlices(
-        stage.partByPart(() => renderer.render(scene, camera)),
-        signal,
-      );
-      ride.listen();
-      ride.resume();
+      stage.opening = false;
+      ride.toDraw = Infinity;
       return ride;
     } catch (error) {
+      // The graphics card may still be busy with what is about to go.
+      await firstLook?.catch(() => {});
       ride.dispose();
       throw error;
     }
@@ -257,13 +315,14 @@ export class Ride {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.stage = new Stage(content, fonts, calm);
+    this.stage.opening = true;
     this.night = this.nightGoal = night ? 1 : 0;
     this.quality = new QualityGovernor((step) => this.applyQuality(step));
     this.resizing = new ResizeObserver(() => this.resize());
     this.setContent(content);
   }
 
-  private *build() {
+  private *buildPlanet() {
     const { sunlight, skylight, stage, scene, globe } = this;
     sunlight.castShadow = true;
     sunlight.shadow.mapSize.set(2048, 2048);
@@ -275,12 +334,19 @@ export class Ride {
     this.rider.object.traverse((o) => {
       if (o instanceof THREE.Mesh) stage.picks.push({ object: o, hit: () => this.rider.jump() });
     });
+    // The graphics card prepares for each kind of material by itself, while the rest of this goes on.
+    this.renderer.compile(scene, this.camera);
+    yield;
     yield* buildLand(stage);
+  }
+
+  private *buildRest() {
+    const { stage } = this;
+    this.renderer.compile(samples(), this.camera, this.scene);
+    yield;
     yield* buildPlaces(stage);
     yield* buildPlants(stage);
     yield* buildOcean(stage);
-    this.resize();
-    this.pose(0, 0);
     this.farSide = buildFarSide(stage);
   }
 
@@ -509,6 +575,7 @@ export class Ride {
     this.zoom = this.zoomGoal = 0;
     this.spin = 0;
     this.globe.reset();
+    this.stage.growUp();
     this.setAuto(false);
   }
 
@@ -852,13 +919,18 @@ export class Ride {
 
   private readonly frame = (now: number) => {
     this.frameRequest = requestAnimationFrame(this.frame);
+    if (this.toDraw < 0) return;
     const ms = this.lastFrame ? now - this.lastFrame : 16;
     this.lastFrame = now;
     if (this.held) return;
     // Frames with building work in them say nothing about how fast this device draws.
     if (this.started && !this.building) this.quality.frame(ms);
     // One piece in every frame, and only from space. The ride never slows down for it.
-    if (this.building && (this.settling -= ms) < 0 && this.farSide!.next().done) this.farSide = null;
+    if (this.building && (this.settling -= ms) < 0 && this.farSide!.next().done) {
+      this.farSide = null;
+      forgetShapes();
+    }
+    this.stage.growUp(ms / 1000);
     this.step(Math.min(0.05, ms / 1000), now / 1000);
   };
 

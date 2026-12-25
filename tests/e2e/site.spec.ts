@@ -28,11 +28,35 @@ test('the flat planet waits behind the picture, so it can never cover the real o
   expect(order.slice(0, 3)).toEqual(['CANVAS', 'ocean', 'sky']);
 });
 
+test('the scene is fetched along with the page, and only once', async ({ page }) => {
+  // Held back long enough to show that the scene does not wait for the scripts that will use it.
+  const [first] = (await (await page.request.get('/')).text()).match(/\/_next\/static\/chunks\/[^"]+\.js/)!;
+  let released = false;
+  await page.route(`**${first}`, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    released = true;
+    await route.continue();
+  });
+  const scripts: { url: string; early: boolean; size: Promise<number> }[] = [];
+  page.on('response', (response) => {
+    if (!response.url().includes('/_next/static/chunks/')) return;
+    const size = response.body().then((body) => body.length);
+    scripts.push({ url: response.url(), early: !released, size });
+  });
+  await openRide(page);
+  const sizes = await Promise.all(scripts.map((s) => s.size));
+  // The scene is by far the largest file.
+  const scene = scripts[sizes.indexOf(Math.max(...sizes))]!;
+  expect(scene.early).toBe(true);
+  expect(scripts.filter((s) => s.url === scene.url)).toHaveLength(1);
+  expect(await (await page.request.get('/resume')).text()).not.toContain(new URL(scene.url).pathname);
+});
+
 test('the planet has its own place from the first moment it shows', async ({ page }) => {
   await page.addInitScript(() => {
     const seen = window as unknown as { __ride?: { planetFrame: unknown }; __first?: unknown };
     new MutationObserver((_, watching) => {
-      if (!document.querySelector('.ride.ready')) return;
+      if (!document.querySelector('.ride.growing')) return;
       watching.disconnect();
       seen.__first = { ...(seen.__ride!.planetFrame as object) };
     }).observe(document, { subtree: true, attributeFilter: ['class'] });
@@ -41,6 +65,25 @@ test('the planet has its own place from the first moment it shows', async ({ pag
   await expect(page.locator('.ride.ready')).toBeVisible();
   const first = await page.evaluate(() => (window as unknown as { __first?: unknown }).__first);
   expect(first).toEqual(await page.locator('.planet').boundingBox());
+});
+
+test('the planet shows while its landmarks are still being built, and the ride waits for them', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const seen: string[] = [];
+    Object.assign(window, { __states: seen });
+    new MutationObserver(() => {
+      const state = document.querySelector('.ride')?.className.match(/loading|growing|ready/)?.[0];
+      if (!state) return;
+      const line = `${state}, start ${document.querySelector('.start')!.matches(':disabled') ? 'off' : 'on'}`;
+      if (seen.at(-1) !== line) seen.push(line);
+    }).observe(document, { subtree: true, attributeFilter: ['class', 'disabled'] });
+  });
+  await openRide(page);
+  await expect(page.locator('.ride.ready')).toBeVisible();
+  const states = await page.evaluate(() => (window as unknown as { __states: string[] }).__states);
+  expect(states).toEqual(['growing, start off', 'ready, start on']);
 });
 
 test('the flat planet is gone once the real one is there', async ({ page }) => {

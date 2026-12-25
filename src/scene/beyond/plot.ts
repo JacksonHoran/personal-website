@@ -152,6 +152,7 @@ export class Plot {
     this.stage.world.add(this.object);
     const up = vec(0, 1, 0).applyQuaternion(this.object.quaternion);
     this.stage.addRegion(this.object, up, this.site.size, this.tallest);
+    this.stage.grow(this.object, 1 - (this.tallest + 0.5) / (R + this.tallest));
   }
 }
 

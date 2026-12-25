@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Kit, WHITE, box, cyl, disc, dome, extrude, lathe, lit, rb, sph } from '../kit';
+import { Kit, WHITE, box, cyl, disc, dome, extrude, lathe, lit, rb, sph, type Point } from '../kit';
 import { TAU, clamp, lerp, smooth, vec } from '../math';
 import type { Spot } from '../stage';
 
@@ -52,14 +52,10 @@ export function* buildWashington(spot: Spot) {
     const k = new Kit(),
       add = (H: number, r: number, s: number, sn: number, x: number, z: number) => {
         const [g, c] = peak(H, r, s, sn);
-        const first = k.position.length;
-        k.raw(g, c);
-        for (let i = first; i < k.position.length; i += 3) {
-          k.position[i]! += x;
-          k.position[i + 2]! += z;
-        }
+        k.raw(g, c).move((p) => p.set(p.x + x, p.y, p.z + z), 'last');
+        return g;
       };
-    add(6.3, 4.6, 1.4, 0.66, 0, 0);
+    const mountain = add(6.3, 4.6, 1.4, 0.66, 0, 0);
     yield;
     add(3.7, 3, 4.2, 0.8, -3.5, -0.8);
     add(4.1, 3.1, 2.3, 0.78, 3.6, -1);
@@ -71,7 +67,7 @@ export function* buildWashington(spot: Spot) {
     const g = spot.put(k.mesh(), 0.3, -7.6, 0.1);
     yield;
     // the cog railway climbs the front
-    const slope = new THREE.Mesh(peak(6.3, 4.6, 1.4, 0.66)[0]),
+    const slope = new THREE.Mesh(under(mountain, [-2.7, -0.62], [0.62, 3])),
       dn = new THREE.Raycaster(),
       hAt = (x: number, z: number) => {
         dn.set(vec(x, 20, z), vec(0, -1, 0));
@@ -213,4 +209,20 @@ export function* buildWashington(spot: Spot) {
       .add(rb(0.1, 0.18, 0.05, 0.02), '#4a2418', [-0.4, 1.46, 0], [-0.2, 0, 0.5]);
     spot.put(gt.mesh(), 2.7, -2.1);
   }
+}
+
+/** Only the triangles below a rectangle. Looking for the ground is much quicker without all the others. */
+function under(g: THREE.BufferGeometry, [left, right]: Point, [back, front]: Point) {
+  const { position } = g.attributes as { position: THREE.BufferAttribute };
+  const index = g.index!.array;
+  const near: number[] = [];
+  for (let i = 0; i < index.length; i += 3) {
+    const corners = [index[i]!, index[i + 1]!, index[i + 2]!];
+    const x = corners.map((c) => position.getX(c));
+    const z = corners.map((c) => position.getZ(c));
+    if (Math.max(...x) < left || Math.min(...x) > right) continue;
+    if (Math.max(...z) < back || Math.min(...z) > front) continue;
+    near.push(...corners);
+  }
+  return new THREE.BufferGeometry().setAttribute('position', position).setIndex(near);
 }
