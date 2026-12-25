@@ -27,8 +27,29 @@ export function windowPaint(glass: string, x: number, y: number, busy: number): 
 
 const attribute = (g: THREE.BufferGeometry, name: string) => g.attributes[name] as THREE.BufferAttribute;
 
+const made: Map<string, THREE.BufferGeometry>[] = [];
+
+/**
+ * Makes each size of a shape once. The scene has thousands of windows, bars and balls in only a few hundred
+ * sizes, and making every one of them anew took a good part of the loading time. Kits copy the shapes they are
+ * given, so nobody may change one that comes from here.
+ */
+function once<Size extends number[]>(make: (...size: Size) => THREE.BufferGeometry) {
+  const shapes = new Map<string, THREE.BufferGeometry>();
+  made.push(shapes);
+  return (...size: Size) => {
+    const key = size.join();
+    let shape = shapes.get(key);
+    if (!shape) shapes.set(key, (shape = make(...size)));
+    return shape;
+  };
+}
+
+/** Frees the memory that the shapes take. Call it when nothing is left to build. */
+export const forgetShapes = () => made.forEach((shapes) => shapes.clear());
+
 /** A box with rounded edges. */
-export function rb(w: number, h: number, d: number, r = 0.06) {
+export const rb = once((w: number, h: number, d: number, r = 0.06) => {
   r = Math.min(r, w / 2, h / 2, d / 2);
   const big = Math.max(w, h, d) > 1.15;
   const cuts = big ? 5 : 3;
@@ -53,21 +74,23 @@ export function rb(w: number, h: number, d: number, r = 0.06) {
     n.setXYZ(i, out.x, out.y, out.z);
   }
   return g;
-}
+});
 
 // Small parts get fewer sides.
 const roundSides = (r: number) => (r < 0.1 ? 10 : r < 0.4 ? 18 : 26);
 const ballSides = (r: number) => (r < 0.12 ? 12 : r < 0.3 ? 16 : 22);
 const ballRings = (r: number) => (r < 0.12 ? 8 : r < 0.3 ? 11 : 15);
 
-export const box = (w: number, h: number, d: number) => new THREE.BoxGeometry(w, h, d);
-export const cyl = (top: number, bottom: number, h: number, n = roundSides(Math.max(top, bottom))) =>
-  new THREE.CylinderGeometry(top, bottom, h, n);
-export const sph = (r: number, a = ballSides(r), b = ballRings(r)) => new THREE.SphereGeometry(r, a, b);
+export const box = once((w: number, h: number, d: number) => new THREE.BoxGeometry(w, h, d));
+export const cyl = once(
+  (top: number, bottom: number, h: number, n = roundSides(Math.max(top, bottom))) =>
+    new THREE.CylinderGeometry(top, bottom, h, n),
+);
+export const sph = once((r: number, a = ballSides(r), b = ballRings(r)) => new THREE.SphereGeometry(r, a, b));
 export const cone = (r: number, h: number, n = 24) => new THREE.ConeGeometry(r, h, n);
 export const tor = (r: number, tube: number, arc = TAU, n = 40) =>
   new THREE.TorusGeometry(r, tube, 10, n, arc);
-export const plane = (w: number, h: number) => new THREE.PlaneGeometry(w, h);
+export const plane = once((w: number, h: number) => new THREE.PlaneGeometry(w, h));
 export const dome = (r: number) => new THREE.SphereGeometry(r, 24, 12, 0, TAU, 0, Math.PI / 2);
 export const disc = (r: number, n = 32) => new THREE.CircleGeometry(r, n);
 
@@ -89,7 +112,7 @@ export function lathe(points: readonly Point[], n = 24, from = 0, sweep = TAU) {
 }
 
 /** A capsule standing on end. */
-export function cap(r: number, l: number) {
+export const cap = once((r: number, l: number) => {
   const profile: Point[] = [];
   for (const [from, y] of [
     [-Math.PI / 2, -l / 2],
@@ -100,7 +123,7 @@ export function cap(r: number, l: number) {
       profile.push([Math.max(0.0005, Math.cos(a) * r), y + Math.sin(a) * r]);
     }
   return lathe(profile, r < 0.06 ? 10 : 16);
-}
+});
 
 export function extrude(points: readonly Point[], depth: number) {
   const g = new THREE.ExtrudeGeometry(new THREE.Shape(points.map(toVector)), { depth, bevelEnabled: false });
@@ -123,19 +146,77 @@ export function along(a: Triple, b: Triple, scale: Triple = [1, 1, 1]) {
 
 const UP = vec(0, 1, 0);
 const pose = new THREE.Object3D();
-/** Packs a position, rounded to 1/500, into one number so matching corners can be found quickly. */
-const corner = (x: number, y: number, z: number) =>
-  (((x * 500) | 0) + 32768) * 4294967296 + (((y * 500) | 0) + 32768) * 65536 + ((z * 500) | 0) + 32768;
+const turned = new THREE.Matrix3();
+const moved = vec();
+
+type Numbers = Float32Array<ArrayBuffer> | Uint32Array<ArrayBuffer> | Uint8Array<ArrayBuffer>;
+
+/** The same numbers with room for more. The room doubles, so a long list is not copied often. */
+function roomFor<T extends Numbers>(list: T, length: number): T {
+  if (length <= list.length) return list;
+  const larger = new (list.constructor as new (length: number) => T)(Math.max(length, list.length * 2, 1024));
+  larger.set(list);
+  return larger;
+}
+
+// Work space for finding matching corners, shared by all kits. Thousands of shapes pass through here while the
+// page waits for the planet, so nothing is made anew for each of them.
+let cells = new Int32Array(0);
+let slots = new Uint32Array(0);
+let sums = new Float64Array(0);
+let table = new Int32Array(0);
+
+/** Gives corners in the same place, to 1/500, the same slot. */
+function matchCorners(position: Float32Array, start: number, count: number) {
+  if (slots.length < count) {
+    const size = 2 ** Math.ceil(Math.log2(count));
+    cells = new Int32Array(size * 3);
+    slots = new Uint32Array(size);
+    sums = new Float64Array(size * 3);
+    table = new Int32Array(size * 2);
+  }
+  // Twice as many places as corners, so most of them are found at the first try.
+  const mask = 2 ** Math.ceil(Math.log2(count * 2)) - 1;
+  table.fill(-1, 0, mask + 1);
+  for (let i = 0; i < count; i++) {
+    const x = (cells[i * 3] = position[start + i * 3]! * 500);
+    const y = (cells[i * 3 + 1] = position[start + i * 3 + 1]! * 500);
+    const z = (cells[i * 3 + 2] = position[start + i * 3 + 2]! * 500);
+    let h = Math.imul(x, 73856093) ^ Math.imul(y, 19349663) ^ Math.imul(z, 83492791);
+    h = (h ^ (h >>> 15)) & mask;
+    for (;;) {
+      const first = table[h]!;
+      if (first < 0) {
+        table[h] = slots[i] = i;
+        sums[i * 3] = sums[i * 3 + 1] = sums[i * 3 + 2] = 0;
+        break;
+      }
+      if (
+        cells[first * 3] === cells[i * 3] &&
+        cells[first * 3 + 1] === cells[i * 3 + 1] &&
+        cells[first * 3 + 2] === cells[i * 3 + 2]
+      ) {
+        slots[i] = first;
+        break;
+      }
+      h = (h + 1) & mask;
+    }
+  }
+}
 
 export class Kit {
-  readonly position: number[] = [];
-  private readonly normal: number[] = [];
-  private readonly smoothNormal: number[] = [];
-  private readonly color: number[] = [];
-  private readonly glow: number[] = [];
+  private position = new Float32Array(0);
+  private normal = new Float32Array(0);
+  private smoothNormal = new Float32Array(0);
+  private color = new Float32Array(0);
+  private glow = new Uint8Array(0);
   private shines = false;
   /** Triangles share their corners, which keeps the scene small enough for phones. */
-  private readonly index: number[] = [];
+  private index = new Uint32Array(0);
+  /** How many corners there are, how many of those came before the last shape, and the length of the index. */
+  private corners = 0;
+  private before = 0;
+  private indices = 0;
 
   add(
     geo: THREE.BufferGeometry,
@@ -153,43 +234,80 @@ export class Kit {
   }
 
   raw(geo: THREE.BufferGeometry, color: Paint, matrix?: THREE.Matrix4) {
-    const g = matrix ? geo.clone().applyMatrix4(matrix) : geo;
-    const p = attribute(g, 'position').array;
-    const n = attribute(g, 'normal').array;
-    const count = p.length / 3;
-    const corners = g.index?.array ?? Uint32Array.from({ length: count }, (_, i) => i);
-    // Outlines push along the average normal of each corner, so hard edges do not split open.
-    const slot = new Map<number, number>();
-    const slots = new Uint32Array(count);
-    for (let i = 0; i < count; i++) {
-      const key = corner(p[i * 3]!, p[i * 3 + 1]!, p[i * 3 + 2]!);
-      let s = slot.get(key);
-      if (s === undefined) slot.set(key, (s = slot.size * 3));
-      slots[i] = s;
+    const count = attribute(geo, 'position').count;
+    const first = (this.before = this.corners);
+    this.corners += count;
+    const start = first * 3;
+    const end = this.corners * 3;
+    const position = (this.position = roomFor(this.position, end));
+    const normal = (this.normal = roomFor(this.normal, end));
+    const smoothNormal = (this.smoothNormal = roomFor(this.smoothNormal, end));
+    const colors = (this.color = roomFor(this.color, end));
+    position.set(attribute(geo, 'position').array, start);
+    normal.set(attribute(geo, 'normal').array, start);
+    if (matrix) {
+      const m = matrix.elements;
+      const t = turned.getNormalMatrix(matrix).elements;
+      for (let i = start; i < end; i += 3) {
+        const [x, y, z] = [position[i]!, position[i + 1]!, position[i + 2]!];
+        position[i] = m[0] * x + m[4] * y + m[8] * z + m[12];
+        position[i + 1] = m[1] * x + m[5] * y + m[9] * z + m[13];
+        position[i + 2] = m[2] * x + m[6] * y + m[10] * z + m[14];
+        const [a, b, c] = [normal[i]!, normal[i + 1]!, normal[i + 2]!];
+        const nx = t[0] * a + t[3] * b + t[6] * c;
+        const ny = t[1] * a + t[4] * b + t[7] * c;
+        const nz = t[2] * a + t[5] * b + t[8] * c;
+        const l = 1 / (Math.sqrt(nx * nx + ny * ny + nz * nz) || 1);
+        normal[i] = nx * l;
+        normal[i + 1] = ny * l;
+        normal[i + 2] = nz * l;
+      }
     }
-    const sums = new Float64Array(slot.size * 3);
-    const first = this.position.length / 3;
-    for (const i of corners) {
-      const s = slots[i]!;
-      for (let k = 0; k < 3; k++) sums[s + k]! += n[i * 3 + k]!;
-      this.index.push(first + i);
+
+    // Outlines push along the average normal of each corner, so hard edges do not split open.
+    matchCorners(position, start, count);
+    const triangles = geo.index?.array;
+    const added = triangles?.length ?? count;
+    const index = (this.index = roomFor(this.index, this.indices + added));
+    for (let j = 0; j < added; j++) {
+      const i = triangles ? triangles[j]! : j;
+      const s = slots[i]! * 3;
+      const at = start + i * 3;
+      sums[s]! += normal[at]!;
+      sums[s + 1]! += normal[at + 1]!;
+      sums[s + 2]! += normal[at + 2]!;
+      index[this.indices++] = first + i;
     }
     const flat =
       typeof color === 'function' ? null : new THREE.Color(typeof color === 'string' ? color : color.day);
-    const shine = typeof color === 'object' ? new THREE.Color(color.night) : null;
-    if (shine) this.shines = true;
     for (let i = 0; i < count; i++) {
-      const [x, y, z] = [p[i * 3]!, p[i * 3 + 1]!, p[i * 3 + 2]!];
-      const s = slots[i]!;
+      const at = start + i * 3;
+      const s = slots[i]! * 3;
       const [sx, sy, sz] = [sums[s]!, sums[s + 1]!, sums[s + 2]!];
       const l = Math.hypot(sx, sy, sz) || 1;
-      const c = flat ?? (color as Exclude<Paint, string | Lit>)(x, y, z);
-      this.position.push(x, y, z);
-      this.normal.push(n[i * 3]!, n[i * 3 + 1]!, n[i * 3 + 2]!);
-      this.smoothNormal.push(sx / l, sy / l, sz / l);
-      this.color.push(c.r, c.g, c.b);
-      if (shine) this.glow.push(shine.r * 255, shine.g * 255, shine.b * 255, 0);
-      else this.glow.push(0, 0, 0, 0);
+      smoothNormal[at] = sx / l;
+      smoothNormal[at + 1] = sy / l;
+      smoothNormal[at + 2] = sz / l;
+      const c =
+        flat ?? (color as Exclude<Paint, string | Lit>)(position[at]!, position[at + 1]!, position[at + 2]!);
+      colors[at] = c.r;
+      colors[at + 1] = c.g;
+      colors[at + 2] = c.b;
+    }
+    if (typeof color === 'object') {
+      const { r, g, b } = new THREE.Color(color.night);
+      this.shines = true;
+      this.glow = roomFor(this.glow, this.corners * 4);
+      for (let i = first; i < this.corners; i++) this.glow.set([r * 255, g * 255, b * 255], i * 4);
+    }
+    return this;
+  }
+
+  /** Moves corners that already have their colors and normals. Either all of them or those of the last shape. */
+  move(change: (corner: THREE.Vector3) => void, which: 'all' | 'last' = 'all') {
+    for (let i = which === 'all' ? 0 : this.before; i < this.corners; i++) {
+      change(moved.fromArray(this.position, i * 3));
+      moved.toArray(this.position, i * 3);
     }
     return this;
   }
@@ -202,10 +320,16 @@ export class Kit {
 
   geometry() {
     const g = new THREE.BufferGeometry();
+    const length = this.corners * 3;
     for (const name of ['position', 'normal', 'smoothNormal', 'color'] as const)
-      g.setAttribute(name, new THREE.Float32BufferAttribute(this[name], 3));
-    if (this.shines) g.setAttribute('glow', new THREE.Uint8BufferAttribute(this.glow, 4, true));
-    g.setIndex(this.index);
+      g.setAttribute(name, new THREE.BufferAttribute(this[name].slice(0, length), 3));
+    if (this.shines) {
+      const glow = roomFor(this.glow, this.corners * 4).slice(0, this.corners * 4);
+      g.setAttribute('glow', new THREE.BufferAttribute(glow, 4, true));
+    }
+    const index = this.index.subarray(0, this.indices);
+    // Small shapes get by with half the memory.
+    g.setIndex(new THREE.BufferAttribute(this.corners > 65535 ? index.slice() : new Uint16Array(index), 1));
     return g;
   }
 
