@@ -34,16 +34,14 @@ async function loadFonts() {
   return fonts;
 }
 
-/** The scene is large. Waiting until the page is drawn and idle keeps it from slowing the first view down. */
+/**
+ * The scene is large, so the page is drawn once before it starts. After that it works in short steps and has no
+ * reason to wait for anything else.
+ */
 async function afterFirstView() {
-  if (document.readyState !== 'complete')
-    await new Promise((resolve) => window.addEventListener('load', resolve, { once: true }));
-  await new Promise<unknown>((resolve) =>
-    // Safari has no idle callback.
-    'requestIdleCallback' in window
-      ? requestIdleCallback(resolve, { timeout: 1500 })
-      : setTimeout(resolve, 200),
-  );
+  // A tab in the background is not drawn at all. Its planet can be ready by the time someone looks.
+  if (document.hidden) return;
+  await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve)));
 }
 
 /** Loads the 3D ride after the page is on screen, keeps its content current and cleans up after it. */

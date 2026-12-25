@@ -150,14 +150,21 @@ export class Stage {
     return spring;
   }
 
-  /** Shows a few things at a time, so the first drawing of everything is spread over many short steps. */
+  /**
+   * Shows everything once, a few things at a time, so the first drawing of it is spread over many short steps.
+   * What was drawn before is out of the way by then, because the planet itself is the largest thing of all.
+   */
   *partByPart(draw: () => void) {
     const show = (chunks: Chunk[], visible: boolean) =>
       chunks.forEach((c) => c.objects.forEach((o) => (o.visible = visible)));
     show(this.chunks, false);
     for (const r of this.regions) r.object.visible = false;
-    for (let i = 0; i < this.chunks.length; i += 4) {
-      const part = this.chunks.slice(i, i + 4);
+    const rest = [...this.world.children, this.clouds].filter((o) => o.visible);
+    draw();
+    yield;
+    for (const o of rest) o.visible = false;
+    for (let i = 0; i < this.chunks.length; i += 12) {
+      const part = this.chunks.slice(i, i + 12);
       show(part, true);
       draw();
       show(part, false);
@@ -171,6 +178,7 @@ export class Stage {
       yield;
     }
     show(this.chunks, true);
+    for (const o of rest) o.visible = true;
   }
 
   /** The place at one stretch of the road. Landmarks are positioned relative to its center. */

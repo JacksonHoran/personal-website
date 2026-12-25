@@ -9,6 +9,7 @@ import { CardView } from './CardView';
 import { CopyEmail } from './CopyEmail';
 import { Hint, useHints } from './Hint';
 import { useMark } from './edit-context';
+import { PreloadRide } from './PreloadRide';
 import { ResumeBody } from './Resume';
 import { ResumeDialog } from './ResumeDialog';
 import { ThemeToggle, useNight } from './ThemeToggle';
@@ -39,7 +40,7 @@ const SWAP_MS = 380;
 /** How far a finger may slip off the globe button and still press it. */
 const SLIP = 24;
 /** The time the planet takes to appear. It matches the CSS. */
-const APPEAR_MS = 600;
+const APPEAR_MS = 300;
 
 export function Site({ content, onReady, onSign }: Props) {
   const mark = useMark();
@@ -285,6 +286,7 @@ export function Site({ content, onReady, onSign }: Props) {
         {announcement}
       </p>
       <ResumeDialog content={content} open={resumeOpen} onClose={() => setResumeOpen(false)} />
+      <PreloadRide />
     </main>
   );
 }
