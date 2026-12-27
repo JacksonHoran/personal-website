@@ -1,15 +1,30 @@
 import 'server-only';
-import { Document, Page, StyleSheet, Text, View } from '@react-pdf/renderer';
+import { Document, Font, Page, StyleSheet, Text, View } from '@react-pdf/renderer';
 import { letterFileName, letterLines, type Letter, type LetterLine } from '@/content/letter';
 import { parseRuns } from '@/content/rich-text';
 import type { SiteContent } from '@/content/schema';
-import { BODY, LETTER_WIDTH, Letterhead, NAVY, Words, drawPdf, headingStyle, pdfResponse } from './pdf';
+import {
+  BODY,
+  LETTER_WIDTH,
+  Letterhead,
+  NAVY,
+  Words,
+  drawPdf,
+  fontFile,
+  headingStyle,
+  pdfResponse,
+} from './pdf';
 
 /** The cover letter as a PDF, under the same letterhead and with the same headings as the résumé. */
 
 export type LetterContent = Pick<SiteContent, 'person'> & { letter: Letter };
 
 const SIDE = 54;
+
+Font.register({
+  family: 'Herr Von Muellerhoff',
+  src: fontFile('herr-von-muellerhoff-latin-400-normal.woff'),
+});
 
 /** The preview shows the same page, with these sizes under ".letter" in editor.css. Change them together. */
 const stylesAt = (scale: number) =>
@@ -29,7 +44,7 @@ const stylesAt = (scale: number) =>
     underHeading: { marginTop: 5 * scale },
     paragraph: { marginTop: 7.3 * scale },
     apart: { marginTop: 12.3 * scale },
-    signature: { marginTop: 12 * scale, fontSize: 25 * scale, lineHeight: 1.2 },
+    signature: { fontFamily: ['Herr Von Muellerhoff', ...BODY], fontSize: 40 * scale, lineHeight: 1.422 },
     name: { marginTop: 4 * scale, fontSize: 9.1 * scale },
   });
 
@@ -41,6 +56,12 @@ function LetterDocument({ person, letter, scale }: LetterContent & { scale: numb
     if (look === 'heading')
       return (
         <Text key={field} style={style} minPresenceAhead={40}>
+          {text}
+        </Text>
+      );
+    if (look === 'signature')
+      return (
+        <Text key={field} style={style}>
           {text}
         </Text>
       );

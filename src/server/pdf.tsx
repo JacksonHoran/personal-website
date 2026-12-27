@@ -19,17 +19,17 @@ export const BODY = ['Instrument Sans', 'DejaVu Sans'];
 const WEIGHTS = [400, 600, 700] as const;
 const SLANTS = ['normal', 'italic'] as const;
 
-const file = (name: string) => path.join(process.cwd(), 'src/fonts', name);
-Font.register({ family: 'Gabarito', src: file('gabarito-latin-800-normal.woff'), fontWeight: 800 });
+export const fontFile = (name: string) => path.join(process.cwd(), 'src/fonts', name);
+Font.register({ family: 'Gabarito', src: fontFile('gabarito-latin-800-normal.woff'), fontWeight: 800 });
 Font.register({
   family: 'DejaVu Sans',
-  fonts: SLANTS.map((fontStyle) => ({ src: file('dejavu-sans.ttf'), fontStyle })),
+  fonts: SLANTS.map((fontStyle) => ({ src: fontFile('dejavu-sans.ttf'), fontStyle })),
 });
 Font.register({
   family: 'Instrument Sans',
   fonts: WEIGHTS.flatMap((fontWeight) =>
     SLANTS.map((fontStyle) => ({
-      src: file(`instrument-sans-latin-${fontWeight}-${fontStyle}.woff`),
+      src: fontFile(`instrument-sans-latin-${fontWeight}-${fontStyle}.woff`),
       fontWeight,
       fontStyle,
     })),

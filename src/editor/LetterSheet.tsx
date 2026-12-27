@@ -1,9 +1,18 @@
+import localFont from 'next/font/local';
 import { useEffect, useRef, useState } from 'react';
 import { letterLines, type Letter } from '@/content/letter';
 import type { SiteContent } from '@/content/schema';
 import { PAGE_SCALES, filled, shortLink } from '@/content/view';
 import { useMark } from '@/site/edit-context';
 import { RichText } from '@/site/RichText';
+
+/** Only the letter is signed, so visitors of the site never get this font. */
+const handwriting = localFont({
+  src: '../fonts/herr-von-muellerhoff-latin-400-normal.woff2',
+  variable: '--handwriting',
+  adjustFontFallback: false,
+  preload: false,
+});
 
 const US_LETTER = 792 / 612;
 
@@ -37,7 +46,7 @@ export function LetterSheet({ person, letter }: Pick<SiteContent, 'person'> & { 
   return (
     <div className="letter-stage">
       <div className="letter-room">
-        <article className="letter" ref={sheet} aria-label="Cover letter">
+        <article className={`letter ${handwriting.variable}`} ref={sheet} aria-label="Cover letter">
           <h1 {...mark('person.name')}>{person.name}</h1>
           <address>
             {filled(person.location) && <span {...mark('person.location')}>{person.location}</span>}
@@ -52,7 +61,7 @@ export function LetterSheet({ person, letter }: Pick<SiteContent, 'person'> & { 
               </h2>
             ) : (
               <p key={field} className={look} {...mark(field)}>
-                <RichText text={keepWords(text)} />
+                {look === 'signature' ? text : <RichText text={keepWords(text)} />}
               </p>
             ),
           )}

@@ -6,8 +6,8 @@ import { fileNameOf, filled } from './view';
  * The cover letter. It names the companies I write to, so it is kept apart from the content of the site and only
  * lives in the browser it was written in. It must never be saved with the content, because that is public.
  *
- * An empty text is not shown. Every text except a heading can have bold, italic or underlined words. There are
- * no limits here, because a letter that breaks one could not be read back, and would be lost.
+ * An empty text is not shown. Every text except a heading and the signature can have bold, italic or underlined
+ * words. There are no limits here, because a letter that breaks one could not be read back, and would be lost.
  */
 export const letterSchema = z.strictObject({
   date: z.string(),

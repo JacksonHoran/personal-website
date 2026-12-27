@@ -23,7 +23,7 @@ function pages(pdf: Buffer): number[][] {
 }
 const BODY = 10.5;
 const HEADING = 12;
-const CLOSING = [BODY, 25, 9.1];
+const CLOSING = [BODY, 40, 9.1];
 
 const section = (lines: number, heading = 'Heading'): LetterSection => ({
   heading,
@@ -37,6 +37,12 @@ describe('the cover letter as a PDF', () => {
     expect(all).toHaveLength(1);
     expect(all[0]).toContain(BODY);
     expect(all[0]!.filter((size) => size === HEADING)).toHaveLength(3);
+  });
+  test('is signed in handwriting, with the usual font for letters that the handwriting lacks', async () => {
+    const isSigned = (pdf: Buffer) => /\/BaseFont \/\w+\+HerrVonMuellerhoff/.test(pdf.toString('latin1'));
+    expect(isSigned(await draw())).toBe(true);
+    expect(isSigned(await draw({ signature: 'Mary Łoś' }))).toBe(true);
+    expect(isSigned(await draw({ signature: '' }))).toBe(false);
   });
   test('leaves out hidden sections and empty texts', async () => {
     const plain = await draw({ sections: [section(2)] });

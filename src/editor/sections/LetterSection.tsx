@@ -37,7 +37,7 @@ export function LetterSection() {
       </Group>
       <Group title="Closing">
         <StyledField path="letter.signOff" label="Sign-off" />
-        <StyledField path="letter.signature" hint="Shown large, like a name signed by hand." />
+        <TextField path="letter.signature" hint="Shown in handwriting, like a name signed by hand." />
         <StyledField path="letter.name" label="Name under the signature" />
       </Group>
       <p className="hint">

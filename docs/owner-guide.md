@@ -69,6 +69,7 @@ When you remove or replace a PDF or an image and publish, the old file is delete
 Open **Cover letter** in the editor to write a letter that looks like it belongs with your résumé. It has the same name and contact details at the top, the same headings and the same colors. The page on the right is the letter as it will be in the PDF, with the same line breaks.
 
 - **Write it.** The letter starts with example text, and the words in brackets say what to put there. You can format, add, move, hide and undo as you do on the résumé. A section without a heading is only its paragraphs, and an empty field does not show.
+- **Sign it.** What you type under **Signature** is shown in handwriting. Clear the field if you would rather sign on paper.
 - **Change the top.** The name and contact details come from **Profile**. Click them on the letter to open their fields. A change there is also a change to the site once you publish it.
 - **Download it.** Press **Download as PDF** at the top of the section. As on the résumé, the text gets up to 8% smaller if that keeps the letter on one page, and emoji are left out.
 - **Start the next one.** Press **Start over** at the bottom of the section to get the example text back. **Undo** brings your letter back until you close or reload the page.

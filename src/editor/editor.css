@@ -734,9 +734,10 @@
   margin-top: calc(12.3 * var(--size));
 }
 .letter .signature {
-  margin-top: calc(12 * var(--size));
-  font-size: calc(25 * var(--size));
-  line-height: 1.2;
+  font-family: var(--handwriting), var(--body);
+  font-size: calc(40 * var(--size));
+  /* The height that the font itself asks for. With any other, the PDF would put the words higher or lower. */
+  line-height: 1.422;
 }
 .letter .name {
   margin-top: calc(4 * var(--size));
