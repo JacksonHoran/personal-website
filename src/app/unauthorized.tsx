@@ -9,7 +9,7 @@ export default async function Unauthorized() {
     return (
       <main className="notice">
         <h1>Editing is not set up</h1>
-        <p>The README explains how to turn on sign-in.</p>
+        <p>The guide in docs/owner-guide.md explains how to turn on sign-in.</p>
       </main>
     );
   const start = async () => {

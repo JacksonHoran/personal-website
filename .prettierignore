@@ -1,6 +1,5 @@
 .next*
 content
-jackson-horan-site-starter
 node_modules
 package-lock.json
 playwright-report

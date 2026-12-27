@@ -138,7 +138,7 @@ class GitHubError extends PlainError {
   ) {
     super(
       answer === 401
-        ? 'GitHub did not accept the access token. It has probably expired. The README explains how to replace it.'
+        ? 'GitHub did not accept the access token. It has probably expired. The guide in docs/owner-guide.md explains how to replace it.'
         : answer === 403 || answer === 404
           ? 'GitHub refused. Check that the access token covers this repository and may write contents.'
           : answer === 429 || answer >= 500

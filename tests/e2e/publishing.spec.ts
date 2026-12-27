@@ -81,7 +81,7 @@ test('the owner edits, uploads an image, publishes and waits until it is live', 
   await page.getByRole('button', { name: 'Files', exact: true }).click();
   await page.getByRole('button', { name: 'Choose a project image' }).click();
   await expect(page.getByText('must end up under 4 MB')).toBeVisible();
-  await page.locator('input[type=file]').setInputFiles('jackson-horan-site-starter/reference/00-intro.png');
+  await page.locator('input[type=file]').setInputFiles('src/app/share-image/planet.jpg');
   await expect(page.getByText('This cannot be empty')).toBeVisible();
   const review = page.getByRole('button', { name: 'Review and publish' });
   await review.click();
@@ -96,7 +96,7 @@ test('the owner edits, uploads an image, publishes and waits until it is live', 
   const repository = await github();
   expect(repository.content).toContain('Published from the editor');
   expect(repository.files).toContainEqual(
-    expect.stringMatching(/^public\/uploads\/00-intro-[0-9a-f]{10}\.webp$/),
+    expect.stringMatching(/^public\/uploads\/planet-[0-9a-f]{10}\.webp$/),
   );
   expect(repository.messages[0]).toContain('Edit site: ');
   await page.getByRole('button', { name: 'Close' }).click();
@@ -269,7 +269,7 @@ test('an image that is ready after its card was removed does no harm', async ({ 
   await openEditor(page);
   await page.getByRole('button', { name: 'Files', exact: true }).click();
   await page.getByRole('button', { name: 'Choose a project image' }).click();
-  await page.locator('input[type=file]').setInputFiles('jackson-horan-site-starter/reference/00-intro.png');
+  await page.locator('input[type=file]').setInputFiles('src/app/share-image/planet.jpg');
   await expect(page.getByText('Preparing the file')).toBeVisible();
   await page.getByRole('button', { name: 'Remove this card' }).click();
   await page.evaluate(() => (window as unknown as { finishImage(): void }).finishImage());
@@ -365,7 +365,7 @@ test('a failed save says why in plain words and keeps the draft', async ({ page 
   const publish = page.getByRole('button', { name: 'Publish', exact: true });
   await publish.click();
   await expect(page.getByRole('alert').filter({ hasText: 'access token' })).toContainText(
-    'It has probably expired. The README explains how to replace it. Your draft is safe in this browser.',
+    'It has probably expired. The guide in docs/owner-guide.md explains how to replace it. Your draft is safe in this browser.',
   );
   await page.route('**/api/edit/publish', (route) => route.abort());
   await publish.click();

@@ -12,7 +12,7 @@ export async function openStore(): Promise<ContentStore> {
   const settings = repositorySettings();
   if (!settings)
     throw new PlainError(
-      'Publishing is not set up. Add GITHUB_REPOSITORY and GITHUB_CONTENT_TOKEN, as the README explains.',
+      'Publishing is not set up. Add GITHUB_REPOSITORY and GITHUB_CONTENT_TOKEN, as docs/owner-guide.md explains.',
       503,
     );
   return githubStore(settings);
