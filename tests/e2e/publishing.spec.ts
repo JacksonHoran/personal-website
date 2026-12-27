@@ -66,9 +66,11 @@ test('a stranger who signs in is refused by every page and endpoint', async ({ p
       ['GET', '/api/edit/live'],
       ['POST', '/api/edit/publish'],
       ['POST', '/api/edit/uploads?path=/uploads/a-0123456789.png'],
+      ['POST', '/api/edit/resume-pdf'],
+      ['POST', '/api/edit/letter-pdf'],
     ],
   );
-  expect(answers).toEqual(Array(5).fill([403, 'error']));
+  expect(answers).toEqual(Array(7).fill([403, 'error']));
   await page.goto('/edit');
   await page.getByRole('button', { name: 'Sign out' }).click();
   await expect(page.getByRole('button', { name: 'Sign in with GitHub' })).toBeVisible();

@@ -309,6 +309,119 @@ test('words can be bold, italic and underlined, and the draft downloads as a PDF
   await expect(page.getByRole('link', { name: 'Download PDF' })).toHaveAttribute('href', '/resume.pdf');
 });
 
+test('a cover letter is written and downloaded like the résumé, and never reaches the content', async ({
+  page,
+}) => {
+  const preview = await openEditor(page);
+  await button(page, 'Cover letter').click();
+  const letter = preview.getByRole('article', { name: 'Cover letter' });
+  await expect(letter.getByRole('heading', { level: 1 })).toHaveText(saved().person.name);
+  const field = (path: string) => page.locator(`[id="field:letter.${path}"]`);
+  const headings = letter.getByRole('heading', { level: 2 });
+
+  // Words are typed and formatted as on the résumé, and the letter follows.
+  await field('recipient').fill('**Zyxcorp**\nJo Smith');
+  await expect(letter.locator('strong')).toHaveText('Zyxcorp');
+  await expect(letter.getByText('Jo Smith')).toBeVisible();
+  const [starter, second] = await headings.allInnerTexts();
+  await letter.getByText('Describe one project').click();
+  const paragraph = field('sections.1.paragraphs.0');
+  await expect(paragraph).toBeFocused();
+  await paragraph.fill('Zyxwork that went well');
+  await paragraph.evaluate((el: HTMLTextAreaElement) => el.setSelectionRange(0, 7));
+  await page.keyboard.press('ControlOrMeta+b');
+  await expect(paragraph).toHaveValue('**Zyxwork** that went well');
+  await expect(letter.locator('strong', { hasText: 'Zyxwork' })).toBeVisible();
+
+  const body = page.getByRole('region', { name: 'Body' });
+  await body.getByRole('button', { name: 'Add section' }).click();
+  await field('sections.5.heading').fill('Zyxheading');
+  await field('sections.5.paragraphs.0').fill('Zyxlast');
+  await expect(headings.last()).toHaveText('Zyxheading');
+  await expect(letter.getByText('Zyxlast')).toBeVisible();
+  // The first section with a heading moves below the second one, and the new one is hidden.
+  await body.locator('summary', { hasText: starter }).click();
+  await body.getByRole('button', { name: 'Move section 2', exact: true }).focus();
+  await page.keyboard.press('Space');
+  await page.waitForTimeout(250);
+  await page.keyboard.press('ArrowDown');
+  await page.waitForTimeout(250);
+  await page.keyboard.press('Space');
+  await expect
+    .poll(() => headings.allInnerTexts())
+    .toEqual([second, starter, expect.any(String), 'Zyxheading']);
+  await field('sections.5.visible').click();
+  await expect(letter.getByText('Zyxheading')).toHaveCount(0);
+  await expect(letter.getByText('Zyxlast')).toHaveCount(0);
+
+  const download = page.waitForEvent('download');
+  await button(page, 'Download as PDF').click();
+  const file = await download;
+  expect(file.suggestedFilename()).toBe('Jackson-Horan-Cover-Letter.pdf');
+  expect(readFileSync(await file.path(), 'latin1')).toMatch(/^%PDF-/);
+
+  // Starting over is one step, and undo brings all of it back.
+  await button(page, 'Start over').click();
+  await expect(letter.getByText('Zyx')).toHaveCount(0);
+  await button(page, 'Undo').click();
+  await expect(letter.locator('strong').first()).toHaveText('Zyxcorp');
+
+  await expect(page.getByText('Everything is saved to this computer')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => JSON.stringify(localStorage))).toContain('Zyxwork');
+  await page.reload();
+  await button(page, 'Cover letter').click();
+  await expect(field('recipient')).toHaveValue('**Zyxcorp**\nJo Smith');
+  await expect(letter.getByText('Zyxwork that went well')).toBeVisible();
+
+  // Saving a change to the site sends and saves none of it.
+  const sent = page.waitForRequest((request) => request.url().endsWith('/api/edit/publish'));
+  await button(page, 'Profile').click();
+  await page.getByLabel('Opening line').fill('An unrelated change');
+  await button(page, 'Review and save').click();
+  await button(page, 'Save to this computer').click();
+  expect((await sent).postData()).not.toMatch(/zyx/i);
+  await expect(page.getByRole('heading', { name: 'Saved' })).toBeVisible();
+  expect(saved().person.tagline).toBe('An unrelated change');
+  expect(readFileSync(FILE, 'utf8')).not.toMatch(/zyx|recipient/i);
+  await button(page, 'Close').click();
+  await button(page, 'Cover letter').click();
+  await expect(field('recipient')).toHaveValue('**Zyxcorp**\nJo Smith');
+});
+
+test('the letter lies over the site only while it is being worked on', async ({ page }) => {
+  const preview = await openEditor(page);
+  const letter = preview.getByRole('article', { name: 'Cover letter' });
+  const start = preview.locator('button.start');
+  for (const name of ['Signs and billboards', 'Files', 'Résumé', 'Profile']) {
+    await button(page, 'Cover letter').click();
+    await expect(letter).toBeVisible();
+    // Nothing behind the letter can be reached.
+    await expect(preview.locator('main')).toHaveAttribute('inert');
+    await button(page, name).click();
+    await expect(letter).toHaveCount(0);
+    await expect(preview.locator('main')).not.toHaveAttribute('inert');
+  }
+  await expect(start).toBeVisible();
+
+  // Paper is white, also at night.
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await button(page, 'Cover letter').click();
+  await expect(letter).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await expect(letter).toHaveCSS('color', 'rgb(23, 38, 63)');
+
+  // The name at the top is the one in the profile, and the letter stays to show it.
+  await letter.getByText(saved().person.email).click();
+  await expect(page.locator('[id="field:person.email"]')).toBeFocused();
+  await letter.getByRole('heading', { level: 1 }).click();
+  const name = page.locator('[id="field:person.name"]');
+  await expect(name).toBeFocused();
+  await name.fill('Somebody Else');
+  await expect(letter.getByRole('heading', { level: 1 })).toHaveText('Somebody Else');
+  await button(page, 'Profile').click();
+  await expect(letter).toHaveCount(0);
+  await expect(start).toBeVisible();
+});
+
 test('a résumé entry can have a link', async ({ page }) => {
   const preview = await openEditor(page);
   await button(page, 'Résumé').click();

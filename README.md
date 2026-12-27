@@ -58,7 +58,8 @@ The browser tests use a stand-in for GitHub on your own computer. They never tou
 - `src/scene/beyond` holds the sides of the planet that the road never reaches. Behind it are records, golf, cycling, cooking and a camper van, one for each interest on the résumé. In the ocean are islands to travel to. They are drawn only from space, and they do not change when you edit the interests.
 - `src/scene` is the 3D ride. `src/site` is everything around it. `src/app` is the pages.
 - The planet is built in the browser, so how soon it shows depends on the download and on the work. `src/site/PreloadRide.tsx` starts the download early. `Ride.create` in `src/scene/ride.ts` shows the bare land first, and the landmarks grow on it as they are built. `src/scene/kit.ts` and `src/scene/land.ts` do most of the work, in steps of a few milliseconds, so measure before and after you change them.
-- `src/content/rich-text.ts` reads and writes the marks for bold, italic and underline. `src/server/resume-pdf.tsx` draws the PDF.
+- `src/content/rich-text.ts` reads and writes the marks for bold, italic and underline. `src/server/resume-pdf.tsx` draws the résumé as a PDF, and `src/server/letter-pdf.tsx` the cover letter. What they share is in `src/server/pdf.tsx`.
+- `src/content/letter.ts` is the cover letter. It is private, so it stays out of `content/site.json` and only lives in the browser. The editor's preview draws it with `src/editor/LetterSheet.tsx`, in the sizes of the PDF.
 - `src/editor` is the editor. `src/server` is sign-in, permissions and saving.
 - `docs/owner-guide.md` is how I edit the site, put it online and fix it when something goes wrong.
 - `.env.example` explains every setting.

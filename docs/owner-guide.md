@@ -44,7 +44,7 @@ The fields are on the left. The real site is on the right and changes as you typ
 - **Link a résumé entry.** Each entry has an optional **Link**, such as a project's code or a live demo. Visitors see it next to the organization, on the page and in the PDF.
 - **Colors at night.** You only choose the colors for the day. The night sky at each stop is made from them. Press the moon in the preview to look at it.
 - **Hide something.** Each stop and each résumé entry has a switch. Hidden stops keep their landmark but lose their words, and their signs go blank. Visitors cannot find hidden text, even in the page's source. It is still in `content/site.json`, which anyone can read on GitHub, so never put a secret there. Stops without a card, such as Fenway Park, are scenery. Their signs always show, so change or clear those under **Signs and billboards**.
-- **Your draft is safe.** It stays in this browser, even if you close the tab, and all its tabs show the same draft. It does not follow you to another browser or computer. Signing out keeps the draft and the files in it, so on a computer you share, press **Discard all changes** first.
+- **Your draft is safe.** It stays in this browser, even if you close the tab, and all its tabs show the same draft. It does not follow you to another browser or computer. Signing out keeps the draft and the files in it, so on a computer you share, press **Discard all changes** first. The cover letter has [its own rules](#your-cover-letter).
 - **Make it live.** Press **Review and publish**, read the list of changes, then press **Publish**. It takes about one to two minutes. The window tells you when visitors can see it.
 
 If the site changed somewhere else since you started, the editor shows both versions and asks which one to keep. It never overwrites anything quietly.
@@ -63,6 +63,19 @@ If you would rather give visitors a PDF you made elsewhere, upload it under **Fi
 > **Before you upload a résumé PDF:** if the PDF has your phone number or street address on it, everyone will be able to see them, even after you remove the file, because GitHub keeps every version. Upload a copy without them.
 
 When you remove or replace a PDF or an image and publish, the old file is deleted from the site. It stays in the history of the repository, where anyone can find it, and in Vercel's older deployments until you delete those.
+
+### Your cover letter
+
+Open **Cover letter** in the editor to write a letter that looks like it belongs with your résumé. It has the same name and contact details at the top, the same headings and the same colors. The page on the right is the letter as it will be in the PDF, with the same line breaks.
+
+- **Write it.** The letter starts with example text, and the words in brackets say what to put there. You can format, add, move, hide and undo as you do on the résumé. A section without a heading is only its paragraphs, and an empty field does not show.
+- **Change the top.** The name and contact details come from **Profile**. Click them on the letter to open their fields. A change there is also a change to the site once you publish it.
+- **Download it.** Press **Download as PDF** at the top of the section. As on the résumé, the text gets up to 8% smaller if that keeps the letter on one page, and emoji are left out.
+- **Start the next one.** Press **Start over** at the bottom of the section to get the example text back. **Undo** brings your letter back until you close or reload the page.
+
+**The letter is never published.** It is not in `content/site.json`, on GitHub or anywhere on the site. The site only sees it for the moment it takes to make the PDF, and does not keep it.
+
+**It lives only in this browser.** Another browser or computer does not have it, and clearing this browser's site data removes it. The PDF is your copy, so keep it. Signing out does not remove the letter, and neither does **Discard all changes**. On a computer you share, download the PDF and then press **Start over**.
 
 ## Put it online
 
