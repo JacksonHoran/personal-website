@@ -1,9 +1,14 @@
+import { letterSchema, type Letter } from '@/content/letter';
 import { siteSchema, SCHEMA_VERSION, type SiteContent } from '@/content/schema';
 import type { Published } from './state';
 
-/** The unpublished draft, kept in this browser so a refresh or a crash never loses work. */
+/**
+ * The unpublished draft and the cover letter, kept in this browser so a refresh or a crash never loses work.
+ * They have a place each, because only the draft is ever published.
+ */
 
-const KEY = 'site-editor-draft';
+const DRAFT_KEY = 'site-editor-draft';
+const LETTER_KEY = 'site-editor-letter';
 
 export interface SavedDraft {
   base: Published;
@@ -12,7 +17,7 @@ export interface SavedDraft {
 
 export function readDraft(): SavedDraft | null {
   try {
-    const saved = JSON.parse(localStorage.getItem(KEY) ?? 'null') as SavedDraft | null;
+    const saved = JSON.parse(localStorage.getItem(DRAFT_KEY) ?? 'null') as SavedDraft | null;
     // The draft itself may be half finished, so only the version it started from has to be valid.
     if (saved?.draft?.schemaVersion !== SCHEMA_VERSION) return null;
     const { success, data } = siteSchema.safeParse(saved.base.content);
@@ -25,23 +30,38 @@ export function readDraft(): SavedDraft | null {
   }
 }
 
-/** Calls back when another tab changed the draft, or removed it. Tabs of one browser share a single draft. */
-export function onOtherTab(changed: (saved: SavedDraft | null) => void) {
+export function readLetter(): Letter | null {
+  try {
+    return letterSchema.parse(JSON.parse(localStorage.getItem(LETTER_KEY) ?? 'null'));
+  } catch {
+    return null;
+  }
+}
+
+/** Calls back when another tab changed one of them, or removed it. Tabs of one browser share both. */
+export function onOtherTab(changed: {
+  draft(saved: SavedDraft | null): void;
+  letter(saved: Letter | null): void;
+}) {
   const listen = (e: StorageEvent) => {
+    if (e.storageArea !== localStorage) return;
     // Without a key, everything was removed at once.
-    if (e.storageArea === localStorage && (e.key === KEY || e.key === null)) changed(readDraft());
+    if (e.key === DRAFT_KEY || e.key === null) changed.draft(readDraft());
+    if (e.key === LETTER_KEY || e.key === null) changed.letter(readLetter());
   };
   window.addEventListener('storage', listen);
   return () => window.removeEventListener('storage', listen);
 }
 
 /** Returns false when the browser has no room or does not allow storage. */
-export function writeDraft(saved: SavedDraft | null): boolean {
+function write(key: string, value: object | null): boolean {
   try {
-    if (saved) localStorage.setItem(KEY, JSON.stringify(saved));
-    else localStorage.removeItem(KEY);
+    if (value) localStorage.setItem(key, JSON.stringify(value));
+    else localStorage.removeItem(key);
     return true;
   } catch {
     return false;
   }
 }
+export const writeDraft = (saved: SavedDraft | null) => write(DRAFT_KEY, saved);
+export const writeLetter = (letter: Letter | null) => write(LETTER_KEY, letter);

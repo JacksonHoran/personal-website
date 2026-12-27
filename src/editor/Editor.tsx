@@ -11,6 +11,7 @@ import {
   useSyncExternalStore,
 } from 'react';
 import { fieldLabel, findChanges, same } from '@/content/changes';
+import { newLetter, type Letter } from '@/content/letter';
 import { siteSchema, type SignKey } from '@/content/schema';
 import { BILLBOARD_PLACE, SIGN_PLACES, type StopId } from '@/content/stops';
 import { uploadsOnlyIn } from '@/content/uploads';
@@ -21,7 +22,7 @@ import { HistoryDialog } from './HistoryDialog';
 import { undoKey, type FromPreview, type ToPreview, type View } from './messages';
 import { keepFile, keepOnly, keptFiles } from './pending-files';
 import { PublishDialog } from './PublishDialog';
-import { onOtherTab, readDraft, writeDraft, type SavedDraft } from './saved-draft';
+import { onOtherTab, readDraft, readLetter, writeDraft, writeLetter, type SavedDraft } from './saved-draft';
 import { Files } from './sections/Files';
 import { Labels } from './sections/Labels';
 import { Profile } from './sections/Profile';
@@ -69,6 +70,16 @@ const now = () => Date.now();
 const unpublishedFiles = (saved: SavedDraft | null) =>
   saved ? uploadsOnlyIn(saved.draft, saved.base.content) : [];
 
+/** Saves a moment after the last change, or right away when the page is being left. */
+function saveSoon(save: () => void) {
+  const timer = setTimeout(save, 250);
+  window.addEventListener('pagehide', save);
+  return () => {
+    clearTimeout(timer);
+    window.removeEventListener('pagehide', save);
+  };
+}
+
 const never = () => () => {};
 
 export function Editor(props: Props) {
@@ -89,10 +100,11 @@ function Workspace({ initial, local, signOut }: Props) {
     const saved = readDraft();
     return saved && !same(saved.base.content, saved.draft) ? saved : null;
   });
-  const [state, dispatch] = useReducer<EditorState, unknown, [EditorAction]>(editorReducer, null, () =>
-    unfinished ? startEditing(unfinished.base, unfinished.draft) : startEditing(initial),
-  );
-  const { base, draft } = state;
+  const [state, dispatch] = useReducer<EditorState, unknown, [EditorAction]>(editorReducer, null, () => {
+    const { base, draft } = unfinished ?? { base: initial, draft: initial.content };
+    return startEditing(base, readLetter() ?? newLetter(draft.person.name), draft);
+  });
+  const { base, draft, letter } = state;
   const [conflict, setConflict] = useState<Published | null>(
     unfinished && unfinished.base.version !== initial.version ? initial : null,
   );
@@ -102,6 +114,7 @@ function Workspace({ initial, local, signOut }: Props) {
   const [phone, setPhone] = useState(false);
   const [dialog, setDialog] = useState<'publish' | 'history' | null>(null);
   const [savedHere, setSavedHere] = useState(true);
+  const [letterSavedHere, setLetterSavedHere] = useState(true);
   const [files, setFiles] = useState<Map<string, { file: Blob; url: string }>>(new Map());
 
   const changes = useMemo(() => findChanges(base.content, draft), [base, draft]);
@@ -114,7 +127,7 @@ function Workspace({ initial, local, signOut }: Props) {
     [issues],
   );
 
-  // --- the draft and its files, kept in this browser
+  // --- the draft, its files and the letter, kept in this browser
 
   /** What this tab last read from the browser's storage, or wrote to it. */
   const stored = useRef({ base, draft });
@@ -129,13 +142,22 @@ function Workspace({ initial, local, signOut }: Props) {
       const needed = unpublishedFiles({ base, draft });
       keepOnly(needed, files).catch(() => needed.length && setSavedHere(false));
     };
-    const timer = setTimeout(store, 250);
-    window.addEventListener('pagehide', store);
-    return () => {
-      clearTimeout(timer);
-      window.removeEventListener('pagehide', store);
-    };
+    return saveSoon(store);
   }, [base, draft, changes, files]);
+
+  const storedLetter = useRef(letter);
+  const starter = useMemo(() => newLetter(draft.person.name), [draft.person.name]);
+  useEffect(
+    () =>
+      saveSoon(() => {
+        if (same(storedLetter.current, letter)) return;
+        // After starting over, nothing of the old letter stays behind on this computer.
+        const written = writeLetter(same(letter, starter) ? null : letter);
+        setLetterSavedHere(written);
+        if (written) storedLetter.current = letter;
+      }),
+    [letter, starter],
+  );
 
   const addFiles = useCallback((added: Iterable<[string, Blob]>) => {
     const urls = [...added].map(([path, file]) => [path, { file, url: URL.createObjectURL(file) }] as const);
@@ -148,7 +170,7 @@ function Workspace({ initial, local, signOut }: Props) {
       .then(addFiles, () => setSavedHere(false));
   }, [addFiles]);
 
-  const onOther = useEffectEvent((saved: SavedDraft | null) => {
+  const onOtherDraft = useEffectEvent((saved: SavedDraft | null) => {
     const next = saved ?? { base, draft: base.content };
     stored.current = next;
     dispatch({ type: 'follow', ...next });
@@ -156,7 +178,15 @@ function Workspace({ initial, local, signOut }: Props) {
     if (conflict && (!saved || saved.base.version === conflict.version)) setConflict(null);
     if (unpublishedFiles(saved).some((path) => !files.has(path))) keptFiles().then(addFiles, () => {});
   });
-  useEffect(() => onOtherTab((saved) => onOther(saved)), []);
+  const onOtherLetter = useEffectEvent((saved: Letter | null) => {
+    const value = saved ?? starter;
+    storedLetter.current = value;
+    dispatch({ type: 'set', path: 'letter', value, time: now(), alone: true });
+  });
+  useEffect(
+    () => onOtherTab({ draft: (saved) => onOtherDraft(saved), letter: (saved) => onOtherLetter(saved) }),
+    [],
+  );
   const urls = useMemo(
     () => Object.fromEntries([...files].map(([path, { url }]) => [path, url] as const)),
     [files],
@@ -280,6 +310,7 @@ function Workspace({ initial, local, signOut }: Props) {
 
   const tools: EditorTools = {
     draft,
+    letter,
     problems,
     edit: (path, value, alone) => dispatch({ type: 'set', path, value, time: now(), alone }),
     update: (path, change) => dispatch({ type: 'update', path, change }),
@@ -377,8 +408,8 @@ function Workspace({ initial, local, signOut }: Props) {
                 <p role="status">
                   <b className={count ? 'dirty' : ''}>{status}</b>
                   <small>
-                    {!savedHere
-                      ? 'This browser cannot keep your draft. Publish before you close this page.'
+                    {!savedHere || !letterSavedHere
+                      ? 'This browser cannot keep your work. Publish your changes and download your letter before you close this page.'
                       : problems.size
                         ? `${problems.size} ${problems.size === 1 ? 'field needs' : 'fields need'} fixing`
                         : count
