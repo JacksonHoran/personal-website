@@ -4,7 +4,7 @@ import type { ReactElement } from 'react';
 import { Font, Link, StyleSheet, Text, View, renderToBuffer, type DocumentProps } from '@react-pdf/renderer';
 import type { Run } from '@/content/rich-text';
 import type { SiteContent } from '@/content/schema';
-import { filled, shortLink } from '@/content/view';
+import { PAGE_SCALES, filled, shortLink } from '@/content/view';
 
 /** What every PDF of the site shares, so they look like they belong together. */
 
@@ -135,6 +135,7 @@ export const Words = ({ runs, width, size, fontWeight = 400 }: WordsProps) =>
 /** The one weight that the display font has. */
 export const DISPLAY_FONT = { fontFamily: DISPLAY, fontWeight: 800 } as const;
 
+/** The cover letter's preview shows these in the browser, under ".letter" in editor.css. Change them together. */
 export const headingStyle = (scale: number) =>
   ({
     marginTop: 8 * scale,
@@ -189,9 +190,6 @@ export function Letterhead({ person, scale }: Pick<SiteContent, 'person'> & { sc
 
 const pagesIn = (pdf: Buffer) => pdf.toString('latin1').match(/\/Type \/Page\b/g)?.length ?? 0;
 
-/** Slightly smaller text is better than a second page with two lines on it. Much smaller text is not. */
-const SCALES = [1, 0.98, 0.96, 0.94, 0.92];
-
 /** Draws the content on one page if a little shrinking is enough for that, and otherwise at full size. */
 export async function drawPdf<T>(
   content: T,
@@ -200,7 +198,7 @@ export async function drawPdf<T>(
   await openFonts();
   const shown = drawable(content);
   const drawAt = (scale: number) => renderToBuffer(layout(shown, scale));
-  for (const scale of SCALES) {
+  for (const scale of PAGE_SCALES) {
     const pdf = await drawAt(scale);
     if (pagesIn(pdf) === 1) return pdf;
   }

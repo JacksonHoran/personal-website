@@ -25,6 +25,7 @@ import { PublishDialog } from './PublishDialog';
 import { onOtherTab, readDraft, readLetter, writeDraft, writeLetter, type SavedDraft } from './saved-draft';
 import { Files } from './sections/Files';
 import { Labels } from './sections/Labels';
+import { LetterSection } from './sections/LetterSection';
 import { Profile } from './sections/Profile';
 import { ResumeSection } from './sections/ResumeSection';
 import { Sharing } from './sections/Sharing';
@@ -38,6 +39,7 @@ const SECTIONS = {
   profile: 'Profile',
   stops: 'Stops',
   resume: 'Résumé',
+  letter: 'Cover letter',
   signs: 'Signs and billboards',
   labels: 'Buttons and labels',
   sharing: 'Sharing and search',
@@ -49,6 +51,7 @@ const SECTION_OF: Record<string, Section> = {
   person: 'profile',
   stops: 'stops',
   resume: 'resume',
+  letter: 'letter',
   signs: 'signs',
   billboards: 'signs',
   ui: 'labels',
@@ -209,7 +212,10 @@ function Workspace({ initial, local, signOut }: Props) {
     },
     [tell],
   );
-  useEffect(() => tell({ type: 'content', content: draft, files: urls }), [tell, draft, urls, previewReady]);
+  useEffect(
+    () => tell({ type: 'content', content: draft, letter, files: urls }),
+    [tell, draft, letter, urls, previewReady],
+  );
   useEffect(() => {
     if (previewReady) tell({ type: 'view', view: shownView.current });
   }, [tell, previewReady]);
@@ -222,12 +228,20 @@ function Workspace({ initial, local, signOut }: Props) {
     if (area === 'signs') return place(SIGN_PLACES[key as SignKey]);
     if (area === 'billboards') return place(BILLBOARD_PLACE);
     if (area === 'resume' && key !== 'pdf') return { kind: 'resume' };
+    if (area === 'letter') return { kind: 'letter' };
+    // The top of the letter comes from the profile, so what is typed there shows while the letter is in view.
+    if (area === 'person' && key !== 'tagline' && shownView.current.kind === 'letter')
+      return { kind: 'letter' };
     if (area === 'person' && (key === 'name' || key === 'tagline')) return { kind: 'planet' };
     return null;
   };
 
   // --- moving around the panel
 
+  /** The letter covers the site, so it goes away when the owner leaves for a section about the site. */
+  const leaveLetter = (next: Section) => {
+    if (next !== 'letter' && shownView.current.kind === 'letter') show({ kind: 'planet' });
+  };
   const [wanted, setWanted] = useState<{ path: string } | null>(null);
   const goTo = (path: string, fromPreview = false) => {
     setCollapsed(false);
@@ -238,7 +252,7 @@ function Workspace({ initial, local, signOut }: Props) {
       // The preview already shows this place. Remember that, so typing does not move it.
       const view = viewOf(path);
       if (view) shownView.current = view;
-    }
+    } else leaveLetter(sectionOf(path));
   };
   useEffect(() => {
     if (!wanted) return;
@@ -258,7 +272,9 @@ function Workspace({ initial, local, signOut }: Props) {
     setSection(next);
     if (next === 'stops') setStop(null);
     if (next === 'resume') show({ kind: 'resume' });
+    if (next === 'letter') show({ kind: 'letter' });
     if (next === 'profile') show({ kind: 'planet' });
+    leaveLetter(next);
   };
   const pickStop = (next: number | null) => {
     setStop(next);
@@ -399,6 +415,7 @@ function Workspace({ initial, local, signOut }: Props) {
                 {section === 'profile' && <Profile />}
                 {section === 'stops' && <Stops stop={stop} onPick={pickStop} />}
                 {section === 'resume' && <ResumeSection />}
+                {section === 'letter' && <LetterSection />}
                 {section === 'signs' && <Signs />}
                 {section === 'labels' && <Labels />}
                 {section === 'sharing' && <Sharing />}

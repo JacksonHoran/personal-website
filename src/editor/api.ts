@@ -1,3 +1,4 @@
+import type { Letter } from '@/content/letter';
 import type { SiteContent } from '@/content/schema';
 import type { HistoryEntry, StoredUpload } from '@/server/store';
 import type { Published } from './state';
@@ -50,6 +51,10 @@ export const publish = (content: SiteContent, base: string, uploads: Receipt[]) 
 /** Makes a PDF of the draft, without publishing it. */
 export const makeResumePdf = async ({ person, ui, resume }: SiteContent) =>
   (await ask('resume-pdf', asJson({ person, ui, resume }))).blob();
+
+/** Makes a PDF of the cover letter. This is the only request that has the letter in it, and nothing keeps it. */
+export const makeLetterPdf = async ({ person, letter }: Pick<SiteContent, 'person'> & { letter: Letter }) =>
+  (await ask('letter-pdf', asJson({ person, letter }))).blob();
 
 export const readHistory = () => call<HistoryEntry[]>('history');
 export const readOldVersion = (id: string) => call<Published>(`history/${id}`);

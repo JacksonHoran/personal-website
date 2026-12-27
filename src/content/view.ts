@@ -31,6 +31,12 @@ export const mailAddress = (url: string) => /^\s*mailto:([^?]+)/i.exec(url)?.[1]
 /** Where the download buttons lead: to the uploaded PDF, or else to the one the site makes itself. */
 export const resumePdf = (resume: SiteContent['resume']) => resume.pdf ?? '/resume.pdf';
 
+/**
+ * The text sizes a PDF tries, to stay on one page. Slightly smaller text is better than a second page with two
+ * lines on it. Much smaller text is not.
+ */
+export const PAGE_SCALES = [1, 0.98, 0.96, 0.94, 0.92];
+
 /** Words as a file name that works everywhere. It is empty when none of the words can be used. */
 export const fileNameOf = (words: string) =>
   words
