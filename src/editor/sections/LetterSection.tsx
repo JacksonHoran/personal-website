@@ -46,7 +46,10 @@ export function LetterSection() {
           Go to Profile
         </button>
       </p>
-      <Group title="Another letter" note="Puts the starter letter back. Undo brings this one back.">
+      <Group
+        title="Another letter"
+        note="Puts the starter letter back. Undo brings this one back, until you close the page."
+      >
         <button type="button" className="add" onClick={() => edit('letter', newLetter(person.name), true)}>
           Start over
         </button>
@@ -58,7 +61,7 @@ export function LetterSection() {
 function SectionForm({ path, section }: { path: string; section: Section }) {
   const { heading, paragraphs, visible } = section;
   return (
-    <details>
+    <details className="paragraphs">
       <summary>
         <b>{heading || 'No heading'}</b>
         <small className="start">{visible ? plainText(paragraphs[0] ?? '') : 'Hidden'}</small>

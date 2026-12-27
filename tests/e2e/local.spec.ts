@@ -417,6 +417,10 @@ test('the letter lies over the site only while it is being worked on', async ({ 
   await expect(name).toBeFocused();
   await name.fill('Somebody Else');
   await expect(letter.getByRole('heading', { level: 1 })).toHaveText('Somebody Else');
+  await button(page, 'Cover letter').click();
+  await button(page, 'Go to Profile').click();
+  await expect(name).toBeFocused();
+  await expect(letter).toBeVisible();
   await button(page, 'Profile').click();
   await expect(letter).toHaveCount(0);
   await expect(start).toBeVisible();

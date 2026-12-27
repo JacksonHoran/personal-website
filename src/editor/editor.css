@@ -436,6 +436,10 @@
   text-decoration: underline;
 }
 
+/* Paragraphs are long, so their buttons go in the empty space beside the section. */
+.paragraphs .row {
+  margin: 0 -32px 0 -28px;
+}
 .row summary .start {
   overflow: hidden;
   text-overflow: ellipsis;

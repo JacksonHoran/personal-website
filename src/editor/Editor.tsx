@@ -252,7 +252,7 @@ function Workspace({ initial, local, signOut }: Props) {
       // The preview already shows this place. Remember that, so typing does not move it.
       const view = viewOf(path);
       if (view) shownView.current = view;
-    } else leaveLetter(sectionOf(path));
+    } else if (viewOf(path)?.kind !== 'letter') leaveLetter(sectionOf(path));
   };
   useEffect(() => {
     if (!wanted) return;
