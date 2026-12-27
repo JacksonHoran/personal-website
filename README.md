@@ -1,5 +1,7 @@
 # Jackson Horan's website
 
+The site is at <https://www.jacksonhoran.dev> and the editor is at <https://www.jacksonhoran.dev/edit>.
+
 An interactive résumé. A cyclist rides west round a small planet, from Boston to Chicago, and stops at each part of the story. The same facts are on a plain page at `/resume` for people in a hurry.
 
 Visitors see day or night, whichever their computer or phone is set to. The sun and moon button switches it, on the ride and on every page, and the site remembers the choice.
@@ -146,11 +148,13 @@ Do this once, with something small, to see that every part works.
 
 ## Connect a domain
 
+The site uses `https://www.jacksonhoran.dev`, with the `www`. If you ever change the domain, follow these steps with the new one.
+
 1. Buy a domain from any seller. Vercel sells them too.
 2. In your Vercel project, open **Settings**, then **Domains**, then **Add Existing**, and type your domain.
 3. Vercel shows one or two DNS records. Add them where you bought the domain. It can take from a few minutes to a day.
-4. In **Environment Variables**, change `SITE_URL` to the new address.
-5. In your GitHub OAuth app, change the **Homepage URL** and the **Authorization callback URL** to the new address.
+4. In **Environment Variables**, change `SITE_URL` to the new address, for example `https://www.jacksonhoran.dev`.
+5. In your GitHub OAuth app, change the **Homepage URL** to the new address, and the **Authorization callback URL** to the new address followed by `/api/auth/callback/github`, for example `https://www.jacksonhoran.dev/api/auth/callback/github`. The `www` must match the address you sign in at. Click **Update application**.
 6. Redeploy, as in step 5 above.
 
 From then on, open the editor at the new address. Signing in at the old one no longer works.
@@ -165,14 +169,14 @@ From then on, open the editor at the new address. Signing in at the old one no l
 
 ## When something goes wrong
 
-| What you see                                                                                             | What to do                                                                                                                             |
-| -------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| **Editing is not set up**                                                                                | A value in step 5 is missing, or you did not redeploy. `AUTH_SECRET` must have at least 32 characters                                  |
-| GitHub says the redirect address is wrong, or the editor says **GitHub sign-in is not set up correctly** | The callback URL in the OAuth app does not match the address you are using. See step 3                                                 |
-| **You do not have access**, after signing in                                                             | `EDITOR_GITHUB_ID` is not your number, or you are signed in to GitHub with another account                                             |
-| Publishing says GitHub refused                                                                           | The token has expired or cannot write to this repository. Make a new one as in step 4, change the value and redeploy                   |
-| **Published, but not live yet**                                                                          | Your change is saved. Open the newest deployment on Vercel. If it failed, the page says why                                            |
-| A secret got out                                                                                         | Delete the token or the client secret on GitHub, make a new one, change it in Vercel and redeploy. For `AUTH_SECRET`, make a new value |
+| What you see                                                                                             | What to do                                                                                                                                                            |
+| -------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Editing is not set up**                                                                                | A value in step 5 is missing, or you did not redeploy. `AUTH_SECRET` must have at least 32 characters                                                                 |
+| GitHub says the redirect address is wrong, or the editor says **GitHub sign-in is not set up correctly** | The callback URL in the OAuth app does not match the address you are using, including the `www`. It should be `https://www.jacksonhoran.dev/api/auth/callback/github` |
+| **You do not have access**, after signing in                                                             | `EDITOR_GITHUB_ID` is not your number, or you are signed in to GitHub with another account                                                                            |
+| Publishing says GitHub refused                                                                           | The token has expired or cannot write to this repository. Make a new one as in step 4, change the value and redeploy                                                  |
+| **Published, but not live yet**                                                                          | Your change is saved. Open the newest deployment on Vercel. If it failed, the page says why                                                                           |
+| A secret got out                                                                                         | Delete the token or the client secret on GitHub, make a new one, change it in Vercel and redeploy. For `AUTH_SECRET`, make a new value                                |
 
 ## For whoever works on the code
 
