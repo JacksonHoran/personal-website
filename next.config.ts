@@ -9,6 +9,8 @@ const securityHeaders = [
 ];
 const hidden = [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }];
 
+const pdfFonts = ['./src/fonts/*.woff', './src/fonts/dejavu-sans.ttf'];
+
 const config: NextConfig = {
   // Tests build and run several copies side by side.
   distDir: process.env.NEXT_DIST_DIR || '.next',
@@ -17,9 +19,7 @@ const config: NextConfig = {
   // Without these, the development server adds files for AI tools to this folder.
   agentRules: false,
   // The editor makes PDFs on request, and reads the fonts for them from disk.
-  outputFileTracingIncludes: {
-    '/api/edit/resume-pdf': ['./src/fonts/*.woff', './src/fonts/dejavu-sans.ttf'],
-  },
+  outputFileTracingIncludes: { '/api/edit/resume-pdf': pdfFonts, '/api/edit/letter-pdf': pdfFonts },
   experimental: { authInterrupts: true, agentUpgrade: false },
   headers: async () => [
     { source: '/:path*', headers: securityHeaders },

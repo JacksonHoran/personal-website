@@ -1,5 +1,7 @@
 import { plainText } from '@/content/rich-text';
 import type { Entry } from '@/content/schema';
+import { resumeFileName } from '@/content/view';
+import { makeResumePdf } from '../api';
 import { useEditor } from '../context';
 import { ExportPdf } from '../ExportPdf';
 import { Group, Switch, TextField } from '../fields';
@@ -19,7 +21,12 @@ export function ResumeSection() {
   const { draft, open } = useEditor();
   return (
     <>
-      <ExportPdf />
+      <ExportPdf
+        from={['person', 'ui', 'resume']}
+        fileName={resumeFileName(draft)}
+        hint="Your draft as it is now, even if you have not published it."
+        make={() => makeResumePdf(draft)}
+      />
       {SECTIONS.map(([key, title, item]) => (
         <Group key={key} title={title}>
           <ListField path={`resume.${key}`} item={item} blank={NEW_ENTRY}>

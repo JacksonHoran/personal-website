@@ -1,12 +1,14 @@
 'use client';
 
 import { createContext, useContext } from 'react';
-import { getAt } from '@/content/paths';
+import type { Letter } from '@/content/letter';
 import type { SiteContent } from '@/content/schema';
 import type { PreparedFile } from './prepare-file';
+import { getField } from './state';
 
 export interface EditorTools {
   draft: SiteContent;
+  letter: Letter;
   /** Changes a field. A change that stands alone is its own step for undo. */
   edit(path: string, value: unknown, alone?: boolean): void;
   /** Changes a field from what it holds at that moment, for work that takes a while. */
@@ -32,9 +34,9 @@ export function useEditor() {
 }
 
 export function useField<T>(path: string) {
-  const { draft, edit, update, problems, focus } = useEditor();
+  const { draft, letter, edit, update, problems, focus } = useEditor();
   return {
-    value: getAt(draft, path) as T | undefined,
+    value: getField({ draft, letter }, path) as T | undefined,
     problem: problems.get(path),
     set: (value: T | undefined, alone?: boolean) => edit(path, value, alone),
     /** Like `set`, for work that takes a while. The field may have changed or gone in the meantime. */

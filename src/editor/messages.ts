@@ -1,11 +1,13 @@
+import type { Letter } from '@/content/letter';
 import type { SiteContent } from '@/content/schema';
 
 /** What the editor and the live preview inside it say to each other. */
 
-export type View = { kind: 'planet' } | { kind: 'stop'; stop: number } | { kind: 'resume' };
+export type View =
+  { kind: 'planet' } | { kind: 'stop'; stop: number } | { kind: 'resume' } | { kind: 'letter' };
 
 export type ToPreview =
-  | { type: 'content'; content: SiteContent; files: Record<string, string> }
+  | { type: 'content'; content: SiteContent; letter: Letter; files: Record<string, string> }
   | { type: 'view'; view: View }
   | { type: 'highlight'; field: string | null };
 

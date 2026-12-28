@@ -1,10 +1,12 @@
 import { expect, test } from 'vitest';
 import site from '@content/site.json';
+import { newLetter } from '@/content/letter';
 import { siteSchema } from '@/content/schema';
 import { editorReducer, startEditing, type EditorAction } from '@/editor/state';
 
 const content = siteSchema.parse(site);
-const start = startEditing({ content, version: 'v1' });
+const letter = newLetter('Mary');
+const start = startEditing({ content, version: 'v1' }, letter);
 const run = (...actions: EditorAction[]) => actions.reduce(editorReducer, start);
 const type = (value: string, time: number, path = 'person.name'): EditorAction => ({
   type: 'set',
@@ -87,4 +89,46 @@ test('following another tab takes over its draft, and undo brings back what was 
   expect(followed.base).toBe(base);
   expect(followed.draft).toBe(theirs);
   expect(editorReducer(followed, { type: 'undo' }).draft.person.name).toBe('Mine');
+});
+
+const undo: EditorAction = { type: 'undo' };
+
+test('one undo goes back through the site and the letter in the order they were changed', () => {
+  const typed = run(
+    type('A', 0),
+    type('Dear Jo,', 5000, 'letter.greeting'),
+    type('**Why me**', 9000, 'letter.sections.1.paragraphs.0'),
+    type('B', 15_000),
+  );
+  expect(typed.draft.person.name).toBe('B');
+  expect(typed.letter.sections[1]!.paragraphs[0]).toBe('**Why me**');
+  const back = [undo, undo].reduce(editorReducer, typed);
+  expect(back.draft.person.name).toBe('A');
+  expect(back.letter).toEqual({ ...letter, greeting: 'Dear Jo,' });
+  const start = [undo, undo].reduce(editorReducer, back);
+  expect(start).toMatchObject({ draft: content, letter });
+  const again = Array<EditorAction>(4).fill({ type: 'redo' }).reduce(editorReducer, start);
+  expect(again).toMatchObject({ draft: typed.draft, letter: typed.letter });
+});
+
+test('the letter never ends up in the draft', () => {
+  const typed = run(type('Dear Jo,', 0, 'letter.greeting'), type('A', 5000));
+  expect(typed.draft).toEqual({ ...content, person: { ...content.person, name: 'A' } });
+});
+
+test.each<EditorAction>([
+  { type: 'load', draft: content },
+  { type: 'follow', base: { content, version: 'v2' }, draft: content },
+  { type: 'published', base: { content, version: 'v2' } },
+  { type: 'published', base: { content, version: 'v2' }, draft: content },
+])('the letter stays as it is after $type', (action) => {
+  const typed = run(type('Dear Jo,', 0, 'letter.greeting'), type('A', 5000), action);
+  expect(typed.letter).toEqual({ ...letter, greeting: 'Dear Jo,' });
+});
+
+test('starting over with the letter is one step, and undo brings the old one back', () => {
+  const typed = run(type('Dear Jo,', 0, 'letter.greeting'));
+  const over = editorReducer(typed, { type: 'set', path: 'letter', value: letter, time: 100, alone: true });
+  expect(over.letter).toEqual(letter);
+  expect(editorReducer(over, undo).letter.greeting).toBe('Dear Jo,');
 });

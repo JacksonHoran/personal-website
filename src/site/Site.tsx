@@ -33,6 +33,8 @@ interface Props {
   /** Called once the ride is running, or has failed to start. */
   onReady?(site: SiteHandle): void;
   onSign?(field: string): void;
+  /** Something lies over the site, so it stands still and cannot be used. */
+  resting?: boolean;
 }
 
 /** The time a card takes to leave before the next one enters. It matches the CSS. */
@@ -42,7 +44,7 @@ const SLIP = 24;
 /** The time the planet takes to appear. It matches the CSS. */
 const APPEAR_MS = 300;
 
-export function Site({ content, onReady, onSign }: Props) {
+export function Site({ content, onReady, onSign, resting = false }: Props) {
   const mark = useMark();
   const { person, ui, stops } = content;
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -89,7 +91,9 @@ export function Site({ content, onReady, onSign }: Props) {
       showResume: setResumeOpen,
     });
   }, [state, ride, onReady]);
-  useEffect(() => ride.current?.setPaused(resumeOpen), [resumeOpen, ride]);
+  const paused = resumeOpen || resting;
+  // The state is here because there may not have been a ride to pause yet.
+  useEffect(() => ride.current?.setPaused(paused), [paused, state, ride]);
 
   const start = () => {
     ride.current?.start();
@@ -124,7 +128,7 @@ export function Site({ content, onReady, onSign }: Props) {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.altKey || e.ctrlKey || e.metaKey || resumeOpen || state !== 'ready') return;
+      if (e.altKey || e.ctrlKey || e.metaKey || paused || state !== 'ready') return;
       if (e.target instanceof HTMLElement && e.target.closest('input, textarea, select')) return;
       // He rides to the left, so left is forward.
       const direction = e.key === 'ArrowLeft' ? 1 : e.key === 'ArrowRight' ? -1 : null;
@@ -132,7 +136,7 @@ export function Site({ content, onReady, onSign }: Props) {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [resumeOpen, state, ride]);
+  }, [paused, state, ride]);
 
   useHands(root, ride, state === 'ready');
   usePlanetFrame(planet, ride, showing);
@@ -154,7 +158,7 @@ export function Site({ content, onReady, onSign }: Props) {
 
   if (state === 'failed')
     return (
-      <main className="no-3d">
+      <main className="no-3d" inert={resting}>
         <header className="site-header">{links}</header>
         <div className="no-3d-intro">
           <h1 {...mark('person.name')}>{person.name}</h1>
@@ -194,6 +198,7 @@ export function Site({ content, onReady, onSign }: Props) {
       ref={root}
       className={`ride ${fromSpace ? 'from-space' : ''} ${fromSpace && zoom !== 'whole' ? 'zoomed' : ''} ${state}`}
       style={firstSky as CSSProperties}
+      inert={resting}
     >
       <div ref={sky} className="sky" />
       <p

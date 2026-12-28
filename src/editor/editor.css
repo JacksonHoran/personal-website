@@ -7,6 +7,7 @@
   --good: light-dark(#1b7a4b, #6fd6a0);
   --added: light-dark(#e4f4ea, #17402f);
   --removed: light-dark(#fbe9e7, #4a2430);
+  --stage: light-dark(#dfe4ee, #0b1120);
 }
 
 .editor {
@@ -435,6 +436,16 @@
   text-decoration: underline;
 }
 
+/* Paragraphs are long, so their buttons go in the empty space beside the section. */
+.paragraphs .row {
+  margin: 0 -32px 0 -28px;
+}
+.row summary .start {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* Stops */
 .stop-list {
   margin: 8px 0 0;
@@ -487,7 +498,7 @@
 .stage {
   display: grid;
   min-height: 0;
-  background: light-dark(#dfe4ee, #0b1120);
+  background: var(--stage);
 }
 .stage iframe {
   width: 100%;
@@ -634,6 +645,103 @@
 }
 .steps .done {
   color: var(--good);
+}
+
+/* The cover letter in the preview. It lies over the site, on the color around it. */
+.letter-stage {
+  position: fixed;
+  z-index: 2;
+  inset: 0;
+  padding: 24px;
+  overflow: auto;
+  background: var(--stage);
+}
+.letter-room {
+  container-type: inline-size;
+  max-width: 612pt;
+  margin: 0 auto;
+}
+.letter-note {
+  margin-top: 12px;
+  color: var(--grey);
+  font-size: 13px;
+  text-align: center;
+}
+/*
+ * A US Letter page, with the sizes of the PDF in points. They come from src/server/letter-pdf.tsx, and those of
+ * the letterhead and the headings from src/server/pdf.tsx. Change them together. A point here is a part of the
+ * page, so a small page has the same lines as a large one. --size also shrinks when the letter is a little long.
+ */
+.letter {
+  --pt: calc(100cqw / 612);
+  --size: calc(var(--pt) * var(--scale, 1));
+  /* As in the PDF, the space under one text and the space over the next add up. */
+  display: flex;
+  flex-direction: column;
+  min-height: calc(792 * var(--pt));
+  padding: calc(48 * var(--pt)) calc(54 * var(--pt));
+  /* Paper is white at night too. The night versions are picked at :root, so a color scheme here comes too late. */
+  --paper: #fff;
+  --text: #17263f;
+  --focus: #1d6fe0;
+  background: var(--paper);
+  box-shadow: 0 2px 16px rgb(23 38 63 / 18%);
+  color: var(--text);
+  font-size: calc(10.5 * var(--size));
+  line-height: 1.4;
+  text-rendering: geometricPrecision;
+}
+.letter h1 {
+  font-size: calc(20 * var(--size));
+  letter-spacing: calc(-0.6 * var(--pt));
+}
+.letter address {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: calc(14 * var(--pt));
+  margin-top: calc(3 * var(--pt));
+  font-style: normal;
+  font-size: calc(9.1 * var(--size));
+  line-height: 1.27;
+}
+.letter h2 {
+  margin: calc(9.2 * var(--size)) 0 calc(1 * var(--pt));
+  padding-bottom: calc(3.2 * var(--pt));
+  /* A border would be rounded to whole pixels, and move everything below it. */
+  background: linear-gradient(var(--text), var(--text)) bottom / 100% calc(1.2 * var(--pt)) no-repeat;
+  font-size: calc(12 * var(--size));
+  letter-spacing: 0;
+}
+.letter p {
+  white-space: pre-wrap;
+}
+.letter .date {
+  margin-top: calc(19 * var(--size));
+}
+.letter .recipient {
+  margin-top: calc(2 * var(--size));
+}
+.letter .greeting {
+  margin-top: calc(14 * var(--size));
+}
+.letter .underHeading {
+  margin-top: calc(5 * var(--size));
+}
+.letter .paragraph {
+  margin-top: calc(7.3 * var(--size));
+}
+.letter .apart {
+  margin-top: calc(12.3 * var(--size));
+}
+.letter .signature {
+  font-family: var(--handwriting), var(--body);
+  font-size: calc(40 * var(--size));
+  /* The height that the font itself asks for. With any other, the PDF would put the words higher or lower. */
+  line-height: 1.422;
+}
+.letter .name {
+  margin-top: calc(4 * var(--size));
+  font-size: calc(9.1 * var(--size));
 }
 
 /* Inside the preview, everything that can be edited says so */
