@@ -671,12 +671,12 @@
 }
 
 /* There is room for the name beside the buttons in the header, which leaves more for the planet. */
-@media (min-width: 1100px) {
+@media (min-width: 1200px) {
   .intro {
     padding-top: 14px;
   }
   .words h1 {
-    --one-line: calc((100vw - 790px) * 1.75 / var(--letters));
+    --one-line: calc((100vw - 890px) * 1.75 / var(--letters));
   }
 }
 @media (max-width: 1060px) {
@@ -689,12 +689,15 @@
 }
 @media (max-width: 640px) {
   .site-header {
-    gap: 5px;
-    padding: 8px 10px;
+    gap: 4px;
+    padding: 8px;
   }
   .site-header .btn {
-    padding: 0 11px;
+    padding: 0 8px;
     font-size: 15px;
+  }
+  .site-header :is(.home, .github-link, .theme-toggle) {
+    width: 38px;
   }
   .banner {
     top: 72px;
@@ -756,8 +759,13 @@
 }
 @media (max-width: 380px) {
   .site-header .btn {
-    padding: 0 9px;
     font-size: 14px;
+  }
+}
+/* The words matter more than the picture beside them. */
+@media (max-width: 360px) {
+  .site-header .copy-email svg {
+    display: none;
   }
 }
 @media (max-height: 620px) and (min-width: 641px) {

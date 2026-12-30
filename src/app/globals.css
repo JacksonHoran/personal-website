@@ -117,15 +117,22 @@ button,
   outline: 3px solid var(--text);
   outline-offset: 3px;
 }
-/* Both pictures lie on top of each other, and only one of them has a color. */
-.theme-toggle {
+/* Square buttons with a picture instead of words */
+.theme-toggle,
+.github-link {
   flex: none;
   width: 44px;
   padding: 0;
 }
-.theme-toggle svg {
+.theme-toggle svg,
+.github-link svg {
+  flex: none;
   width: 22px;
 }
+.github-link svg {
+  fill: currentcolor;
+}
+/* Both pictures lie on top of each other, and only one of them has a color. */
 .theme-toggle .moon {
   fill: light-dark(currentcolor, transparent);
 }

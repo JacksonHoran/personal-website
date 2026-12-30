@@ -68,6 +68,7 @@ test('the whole site works from the keyboard', async ({ page }) => {
     site.ui.resume,
     site.ui.linkedin,
     site.ui.email,
+    site.ui.github,
     site.ui.map,
     'Ride to Education',
     "Ride to What's next",

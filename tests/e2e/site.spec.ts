@@ -311,6 +311,30 @@ test('the résumé panel opens, closes and gives the keyboard back', async ({ pa
   await expect(page).toHaveURL('/');
 });
 
+test('the header leads to my profiles, and leaves room for my name', async ({ page }) => {
+  await page.goto('/');
+  const header = page.locator('.site-header');
+  for (const profile of ['linkedin', 'github'] as const)
+    await expect(header.getByRole('link', { name: site.ui[profile], exact: true })).toHaveAttribute(
+      'href',
+      site.person[profile],
+    );
+  // From 1200 pixels on, the name stands on the same line as the buttons.
+  for (const width of [1200, 1440]) {
+    await page.setViewportSize({ width, height: 720 });
+    // The heading is as wide as the line below it, so this measures the letters.
+    const name = await page.locator('.words h1').evaluate((heading) => {
+      const letters = document.createRange();
+      letters.selectNodeContents(heading);
+      const { top, right } = letters.getBoundingClientRect();
+      return { top, right };
+    });
+    const first = (await header.getByRole('link').first().boundingBox())!;
+    expect(name.top).toBeLessThan(first.y + first.height);
+    expect(name.right).toBeLessThan(first.x);
+  }
+});
+
 test('announces each stop once', async ({ page }) => {
   await startRide(page);
   await atStop(page, 'boston');

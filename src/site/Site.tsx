@@ -7,6 +7,7 @@ import { fillIn, filled, isCareerStop, stopLabel } from '@/content/view';
 import type { Paint } from '@/scene/ride';
 import { CardView } from './CardView';
 import { CopyEmail } from './CopyEmail';
+import { GitHubLink } from './GitHubLink';
 import { Hint, useHints } from './Hint';
 import { useMark } from './edit-context';
 import { PreloadRide } from './PreloadRide';
@@ -152,6 +153,7 @@ export function Site({ content, onReady, onSign, resting = false }: Props) {
       <CopyEmail className="btn" address={person.email} ui={ui} {...mark('ui.email')}>
         {ui.email}
       </CopyEmail>
+      <GitHubLink person={person} ui={ui} />
       <ThemeToggle ui={ui} />
     </>
   );
