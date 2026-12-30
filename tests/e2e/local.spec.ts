@@ -147,6 +147,8 @@ test('clicking anything on the site opens its field', async ({ page }) => {
   await focused('person.name');
   await preview.locator('.site-header').getByRole('link', { name: 'LinkedIn' }).click();
   await focused('ui.linkedin');
+  await preview.locator('.site-header').getByRole('link', { name: 'GitHub' }).click();
+  await focused('ui.github');
   await preview.locator('button.start').click();
   await focused('ui.start');
   await preview.getByRole('button', { name: 'Ride to Foreman' }).click();

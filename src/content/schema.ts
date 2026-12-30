@@ -38,7 +38,7 @@ export const UI_LABELS = {
   resume: 'Résumé button in the header',
   linkedin: 'LinkedIn button',
   email: 'Email button',
-  github: 'GitHub link',
+  github: 'GitHub button, for screen readers',
   emailMe: 'Email button on the last card',
   emailCopied: 'Message after an email button has copied the address',
   map: 'Whole planet button',
