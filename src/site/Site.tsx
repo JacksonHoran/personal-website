@@ -148,9 +148,7 @@ export function Site({ content, onReady, onSign, resting = false }: Props) {
         {ui.resume}
       </a>
       <ProfileLink network="linkedin" person={person} ui={ui} />
-      <CopyEmail className="btn" address={person.email} ui={ui} {...mark('ui.email')}>
-        {ui.email}
-      </CopyEmail>
+      <CopyEmail className="btn" aria-label={ui.email} address={person.email} ui={ui} {...mark('ui.email')} />
       <ProfileLink network="github" person={person} ui={ui} />
       <ThemeToggle ui={ui} />
     </>

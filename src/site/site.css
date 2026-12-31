@@ -696,7 +696,7 @@
     padding: 0 8px;
     font-size: 15px;
   }
-  .site-header :is(.home, .profile-link, .theme-toggle) {
+  .site-header :is(.home, .profile-link, .envelope-only, .theme-toggle) {
     width: 38px;
   }
   .banner {
@@ -760,12 +760,6 @@
 @media (max-width: 380px) {
   .site-header .btn {
     font-size: 14px;
-  }
-}
-/* The words matter more than the picture beside them. */
-@media (max-width: 360px) {
-  .site-header .copy-email svg {
-    display: none;
   }
 }
 @media (max-height: 620px) and (min-width: 641px) {

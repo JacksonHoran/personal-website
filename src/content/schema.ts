@@ -37,7 +37,7 @@ export const UI_LABELS = {
   readResume: 'Read résumé button',
   resume: 'Résumé button in the header',
   linkedin: 'LinkedIn button, for screen readers',
-  email: 'Email button',
+  email: 'Email button, for screen readers',
   github: 'GitHub button, for screen readers',
   emailMe: 'Email button on the last card',
   emailCopied: 'Message after an email button has copied the address',

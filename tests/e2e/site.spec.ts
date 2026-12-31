@@ -335,6 +335,22 @@ test('the header leads to my profiles, and leaves room for my name', async ({ pa
   }
 });
 
+test('every button in the header answers to the mouse', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await startRide(page);
+  await atStop(page, 'boston');
+  const buttons = await page.locator('.site-header').locator('a, button').all();
+  // Home, résumé, LinkedIn, email, GitHub and night
+  expect(buttons).toHaveLength(6);
+  const paint = (el: Element) => getComputedStyle(el).backgroundColor;
+  for (const button of buttons) {
+    await page.mouse.move(0, 400);
+    const atRest = await button.evaluate(paint);
+    await button.hover();
+    expect(await button.evaluate(paint), (await button.getAttribute('aria-label')) ?? '').not.toBe(atRest);
+  }
+});
+
 test('announces each stop once', async ({ page }) => {
   await startRide(page);
   await atStop(page, 'boston');
