@@ -7,10 +7,10 @@ import { fillIn, filled, isCareerStop, stopLabel } from '@/content/view';
 import type { Paint } from '@/scene/ride';
 import { CardView } from './CardView';
 import { CopyEmail } from './CopyEmail';
-import { GitHubLink } from './GitHubLink';
 import { Hint, useHints } from './Hint';
 import { useMark } from './edit-context';
 import { PreloadRide } from './PreloadRide';
+import { ProfileLink } from './ProfileLink';
 import { ResumeBody } from './Resume';
 import { ResumeDialog } from './ResumeDialog';
 import { ThemeToggle, useNight } from './ThemeToggle';
@@ -147,13 +147,11 @@ export function Site({ content, onReady, onSign, resting = false }: Props) {
       <a className="btn dark" href="/resume" onClick={openResume} {...mark('ui.resume')}>
         {ui.resume}
       </a>
-      <a className="btn" href={person.linkedin} {...mark('ui.linkedin')}>
-        {ui.linkedin}
-      </a>
+      <ProfileLink network="linkedin" person={person} ui={ui} />
       <CopyEmail className="btn" address={person.email} ui={ui} {...mark('ui.email')}>
         {ui.email}
       </CopyEmail>
-      <GitHubLink person={person} ui={ui} />
+      <ProfileLink network="github" person={person} ui={ui} />
       <ThemeToggle ui={ui} />
     </>
   );

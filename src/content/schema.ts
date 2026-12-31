@@ -36,7 +36,7 @@ export const UI_LABELS = {
   keepRiding: 'Start button after the ride has begun',
   readResume: 'Read résumé button',
   resume: 'Résumé button in the header',
-  linkedin: 'LinkedIn button',
+  linkedin: 'LinkedIn button, for screen readers',
   email: 'Email button',
   github: 'GitHub button, for screen readers',
   emailMe: 'Email button on the last card',

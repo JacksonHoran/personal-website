@@ -696,7 +696,7 @@
     padding: 0 8px;
     font-size: 15px;
   }
-  .site-header :is(.home, .github-link, .theme-toggle) {
+  .site-header :is(.home, .profile-link, .theme-toggle) {
     width: 38px;
   }
   .banner {

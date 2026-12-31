@@ -119,17 +119,17 @@ button,
 }
 /* Square buttons with a picture instead of words */
 .theme-toggle,
-.github-link {
+.profile-link {
   flex: none;
   width: 44px;
   padding: 0;
 }
 .theme-toggle svg,
-.github-link svg {
+.profile-link svg {
   flex: none;
   width: 22px;
 }
-.github-link svg {
+.profile-link svg {
   fill: currentcolor;
 }
 /* Both pictures lie on top of each other, and only one of them has a color. */
